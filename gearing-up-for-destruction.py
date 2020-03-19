@@ -83,6 +83,66 @@ time, unicodedata, zipimport, zlib.
 Input/output operations are not allowed.
 
 Your solution must be under 32000 characters in length including new lines and and other non-printing characters.
-"""
 
-print "Welp."
+========================================================================================================================
+
+The problem can be converted in a linear system as such:
+r[0] = 2*r[n]
+r[0] + r[1] = diff[1]
+r[1] + r[2] = diff[2]
+...
+r[n-1] + r[n] = diff[n]
+
+Which, after replacing r[0] away, can be turned into a matrix as such:
+2 1 0 ... 0 0   diff[1]
+0 1 1 ... 0 0   diff[2]
+..... ... ...   .......
+0 0 0 ... 1 1   diff[n-1]
+1 0 0 ... 0 1   diff[n]
+
+We must verify that all solutions to the linear system are >=1 before returning.
+Then we return 2*diff[1] (as a fraction).
+"""
+from fractions import Fraction
+
+
+def solution(pegs):
+    # build linear system matrix
+    matrix = []
+    length = len(pegs)
+    for index in range(length - 1):
+        row = [0] * length
+        row[index] = row[index + 1] = 1
+        row[-1] = pegs[index + 1] - pegs[index]
+        matrix.append(row)
+    matrix[0][0] = 2
+    matrix[-1][0] = 1
+    solutions = solve_linear_system(matrix)
+    if any(i < 1 for i in solutions):
+        return [-1, -1]
+    result = solutions[0] * 2
+    return [result.numerator, result.denominator]
+
+
+def solve_linear_system(matrix):
+    # Adapted from https://codegolf.stackexchange.com/a/22634/14814
+    if not matrix:
+        return []
+    b = matrix[0]
+    r = solve_linear_system([[x - Fraction(1 * y * b[0], r[0]) for x, y in zip(b[1:], r[1:])] for r in matrix[1:]])
+    return [Fraction((b[-1] - sum(x * y for x, y in zip(b[1:-1], r))), b[0])] + r
+
+
+def main():
+    test_cases = (
+        ([4, 30, 50], [12, 1]),
+        ([4, 17, 50], [-1, -1]),
+    )
+    for in_, expected in test_cases:
+        actual = solution(in_)
+        marker = '.' if actual == expected else 'F'
+        print marker, expected, actual, in_
+
+
+if __name__ == "__main__":
+    main()
