@@ -108,34 +108,63 @@ from pprint import pprint
 
 
 def solution(pegs):
-    distances = [a - b for a, b in zip(pegs[1:], pegs[:-1])]
+    distances = [Fraction(a - b) for a, b in zip(pegs[1:], pegs[:-1])]
+    size = len(distances)
     # build linear system matrix
-    matrix = []
-    for index, distance in enumerate(distances):
-        row = [0] * (len(distances) + 1)
-        row[index] = row[index + 1] = 1
-        row[-1] = distance
-        matrix.append(row)
-    matrix[0][0] += 1
-    matrix[-1][0] += 1
-    # pprint(matrix)
+    coefficients_matrix = [[Fraction(0) for _ in range(size)] for _ in range(size)]
+    for i in range(size):
+        coefficients_matrix[i][i] = Fraction(1)
+        coefficients_matrix[i][(i + 1) % size] += 1
+    coefficients_matrix[0][0] += 1  # ensures correct ratio between first and last gear
     try:
-        solutions = solve_linear_system(matrix)
+        radii = solve_linear_system(coefficients_matrix, distances)
     except ZeroDivisionError:
         return [-1, -1]
-    if any(i < 1 for i in solutions):
+    # weed out too-small gears, also impossible systems will include at least one zero/negative radius
+    if any(i < 1 for i in radii):
         return [-1, -1]
-    result = solutions[0] * 2
+    result = radii[0] * 2
     return [result.numerator, result.denominator]
 
 
-def solve_linear_system(matrix):
-    # Adapted from https://codegolf.stackexchange.com/a/22634/14814
-    if not matrix:
-        return []
-    b = matrix[0]
-    r = solve_linear_system([[x - Fraction(1 * y * b[0], r[0]) for x, y in zip(b[1:], r[1:])] for r in matrix[1:]])
-    return [Fraction((b[-1] - sum(x * y for x, y in zip(b[1:-1], r))), b[0])] + r
+def solve_linear_system(coefficients_matrix, free_terms_list):
+    # Adapted from https://integratedmlai.com/system-of-equations-solution/
+    am, bm, n = [list(r) for r in coefficients_matrix], list(free_terms_list), len(coefficients_matrix)
+    for fd in range(n):  # focus diagonal
+        fd_scaler = Fraction(1, am[fd][fd])
+        # FIRST scale fd row with fd inverse
+        for j in range(n):
+            am[fd][j] *= fd_scaler
+        bm[fd] *= fd_scaler
+        # SECOND operate on all rows except fd row
+        for i in range(n):
+            if i == fd:
+                continue  # skip fd row
+            cr_scaler = am[i][fd]  # current row
+            for j in range(n):  # cr - cr_scaler * fd_row
+                am[i][j] -= cr_scaler * am[fd][j]
+            bm[i] -= cr_scaler * bm[fd]
+    print_linear_system(coefficients_matrix, bm, free_terms_list)
+    verification = matrix_multiply(coefficients_matrix, [[i] for i in bm])
+    assert verification == [[i] for i in free_terms_list]
+    return bm
+
+
+def matrix_multiply(a, b):
+    rows_a, cols_a = len(a), len(a[0])
+    rows_b, cols_b = len(b), len(b[0])
+    assert cols_a == rows_b, "size mismatch at matrix multiplication"
+    return [[sum(a[i][ii] * b[ii][j] for ii in range(cols_a)) for j in range(cols_b)] for i in range(rows_a)]
+
+
+def print_linear_system(m, n, o):
+    for row, n_, o_ in zip(m, n, o):
+        r = ["%3s/%-3s" % (f.numerator, '' if f.denominator == 1 else f.denominator) for f in row + [n_, o_]]
+        r.insert(0, "[")
+        r.insert(len(r) - 2, "] * [")
+        r.insert(len(r) - 1, "] = [")
+        r.append("]")
+        print " ".join(r)
 
 
 def main():
