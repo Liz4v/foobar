@@ -104,20 +104,25 @@ We must verify that all solutions to the linear system are >=1 before returning.
 Then we return 2*diff[1] (as a fraction).
 """
 from fractions import Fraction
+from pprint import pprint
 
 
 def solution(pegs):
+    distances = [a - b for a, b in zip(pegs[1:], pegs[:-1])]
     # build linear system matrix
     matrix = []
-    length = len(pegs)
-    for index in range(length - 1):
-        row = [0] * length
+    for index, distance in enumerate(distances):
+        row = [0] * (len(distances) + 1)
         row[index] = row[index + 1] = 1
-        row[-1] = pegs[index + 1] - pegs[index]
+        row[-1] = distance
         matrix.append(row)
-    matrix[0][0] = 2
-    matrix[-1][0] = 1
-    solutions = solve_linear_system(matrix)
+    matrix[0][0] += 1
+    matrix[-1][0] += 1
+    # pprint(matrix)
+    try:
+        solutions = solve_linear_system(matrix)
+    except ZeroDivisionError:
+        return [-1, -1]
     if any(i < 1 for i in solutions):
         return [-1, -1]
     result = solutions[0] * 2
@@ -137,11 +142,22 @@ def main():
     test_cases = (
         ([4, 30, 50], [12, 1]),
         ([4, 17, 50], [-1, -1]),
+        ([1, 2], [-1, -1]),
+        ([1000, 1001], [-1, -1]),
+        ([1, 4], [2, 1]),
+        ([1, 5], [8, 3]),
+        ([0, 26, 46], [12, 1]),
+        ([1, 4, 6], [2, 1]),
+        ([1, 4, 6, 8], [2, 1]),
+        ([1, 4, 6, 8, 10, 12, 14, 16, 18, 20], [2, 1]),
+        ([1, 4, 6, 18, 20], [-1, -1])
     )
-    for in_, expected in test_cases:
-        actual = solution(in_)
+    pprint(test_cases)
+    print '-', 'expected', 'actual', 'input'
+    for input_, expected in test_cases:
+        actual = solution(input_)
         marker = '.' if actual == expected else 'F'
-        print marker, expected, actual, in_
+        print marker, expected, actual, input_
 
 
 if __name__ == "__main__":
