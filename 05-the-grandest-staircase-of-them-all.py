@@ -116,35 +116,30 @@ Input/output operations are not allowed.
 
 Your solution must be under 32000 characters in length including new lines and and other non-printing characters.
 """
-from pprint import pprint
+import math
+import pprint
+import itertools
 
 
-def solution(n):
-    return 0
+def brute_solution_1(n, prev_top=None):
+    if n < 5 and (prev_top or n < 3):
+        if n < 0:
+            raise ValueError()
+        return 1
+    min_top = int(math.ceil(math.sqrt(0.25 + 2 * n) - 0.5))
+    upper_bound = n if not prev_top else min(prev_top, n + 1)
+    # print(n, prev_top)
+    return sum(brute_solution_1(n - top, top) for top in range(min_top, upper_bound))
 
 
-def brute_force_solution():
-    def recurse(state, new_position, n):
-        counters[n] += 1
-        if n >= 10:
-            return
-        n += 1
-        state = list(state)
-        if new_position == len(state):
-            state.append(1)
-        else:
-            state[new_position] += 1
-
-        recurse(state, 0, n)  # we can always add one to the top
-        for i in range(0, len(state) - 1):
-            if state[i] - 1 > state[i + 1]:  # can we add to the middle?
-                recurse(state, i + 1, n)
-        if state[-1] > 1:  # can we add to the end?
-            recurse(state, len(state), n)
-
-    counters = [0] * 201
-    recurse([1, 1], 0, 3)
-    pprint([(p, counters[p]) for p in range(3, 201) if counters[p]])
+def brutest_solution(n):
+    max_steps = int(math.sqrt(0.25 + 2 * n) - 0.5)
+    total = 0
+    for num_steps in range(2, max_steps + 1):
+        for combination in itertools.combinations(range(1, n), num_steps):
+            if sum(combination) == n:
+                total += 1
+    return total
 
 
 def main():
@@ -157,15 +152,14 @@ def main():
         (8, 5),
         (9, 7),
         (10, 9),
-        (200, 487067745),
+        # (200, 487067745),
     )
-    pprint(test_cases)
-    print '-', 'expected', 'actual', 'input'
+    pprint.pprint(test_cases)
     for in_, expected in test_cases:
-        actual = solution(in_)
+        actual = brutest_solution(in_)
         marker = '.' if actual == expected else 'F'
-        print marker, expected, actual, in_
+        print marker, 'expected', expected, 'actual', actual, 'input', in_
 
 
 if __name__ == '__main__':
-    brute_force_solution()
+    main()
