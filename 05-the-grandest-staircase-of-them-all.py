@@ -121,15 +121,19 @@ import pprint
 import itertools
 
 
-def brute_solution_1(n, prev_top=None):
-    if n < 5 and (prev_top or n < 3):
-        if n < 0:
-            raise ValueError()
-        return 1
+def very_brute_solution(n):
+    def recurse(n_remaning, prev_top):
+        if n_remaning > 2:
+            min_step = int(math.ceil(math.sqrt(0.25 + 2 * n_remaning) - 0.5))
+            possible_steps = range(min_step, min(prev_top, n_remaning + 1))
+            return sum(recurse(n_remaning - step, step) for step in possible_steps)
+        elif n_remaning >= 0:
+            return 1
+        else:
+            raise ValueError(n, n_remaning, prev_top)
+
     min_top = int(math.ceil(math.sqrt(0.25 + 2 * n) - 0.5))
-    upper_bound = n if not prev_top else min(prev_top, n + 1)
-    # print(n, prev_top)
-    return sum(brute_solution_1(n - top, top) for top in range(min_top, upper_bound))
+    return sum(recurse(n - top, top) for top in range(min_top, n))
 
 
 def brutest_solution(n):
@@ -152,11 +156,11 @@ def main():
         (8, 5),
         (9, 7),
         (10, 9),
-        # (200, 487067745),
+        (200, 487067745),
     )
     pprint.pprint(test_cases)
     for in_, expected in test_cases:
-        actual = brutest_solution(in_)
+        actual = very_brute_solution(in_)
         marker = '.' if actual == expected else 'F'
         print marker, 'expected', expected, 'actual', actual, 'input', in_
 
