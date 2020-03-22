@@ -53,3 +53,56 @@ Standard libraries are supported except for bz2, crypt, fcntl, mmap, pwd, pyexpa
 time, unicodedata, zipimport, zlib.
 Your solution must be under 32000 characters in length including new lines and and other non-printing characters.
 """
+import math
+from pprint import pprint
+
+
+def solution(src, dest):
+    # adapted from https://math.stackexchange.com/a/1137144
+    dx = abs((src % 8) - (dest % 8))
+    dy = abs((src / 8) - (dest / 8))
+    if src in (0, 7, 56, 63) and dx == dy == 1:
+        return 4
+    elif dx == dy == 2:
+        return 4
+    elif dx + dy == 1:
+        return 3
+    else:
+        m = int(math.ceil(max(dx / 2.0, dy / 2.0, (dx + dy) / 3.0)))
+        m += ((m + dx + dy) % 2)
+        return m
+
+
+def main():
+    test_cases = (
+        (0, 1, 3),
+        (19, 36, 1),
+        (0, 9, 4),
+        (20, 29, 2),
+    )
+    pprint(test_cases)
+    print '-', 'expected', 'actual', 'input'
+    for in1, in2, expected in test_cases:
+        actual = solution(in1, in2)
+        marker = '.' if actual == expected else 'F'
+        print marker, expected, actual, (in1, in2)
+
+
+"""
+foobar:~/dont-get-volunteered ekevoo$ submit solution.py 
+Are you sure you want to submit your solution?
+[Y]es or [N]o: y
+Submitting solution...
+Awesome! Commander Lambda was so impressed by your efforts that she's made you her personal assistant. You'll be helping
+her directly with her work, which means you'll have access to all of her files-including the ones on the LAMBCHOP
+doomsday device. This is the chance you've been waiting for. Can you use your new access to finally topple Commander
+Lambda's evil empire?
+Submission: SUCCESSFUL. Completed in: 34 mins, 11 secs.
+
+Level 2 complete
+You are now on level 3
+Challenges left to complete level: 3
+"""
+
+if __name__ == "__main__":
+    main()
