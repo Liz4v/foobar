@@ -37,6 +37,7 @@ Test cases
 Input: solution.solution('4') Output: 2
 Input: solution.solution('15') Output: 5
 """
+from itertools import count
 from pprint import pprint
 
 
@@ -45,6 +46,8 @@ def solution(n):
     value = long(n)
     result = 0
     while value > 1L:
+        if value == 3L:
+            return result + 2
         result += 1
         part = int(value % 4L)
         if part == 0:
@@ -58,13 +61,47 @@ def solution(n):
             value += 1L
         else:
             raise ValueError()
-    return result  # fails tests 5 and 10 (hidden)
+    return result
+
+
+"""
+foobar:~/fuel-injection-perfection ekevoo$ submit solution.py 
+Are you sure you want to submit your solution?
+[Y]es or [N]o: y
+Submitting solution...
+Submission: SUCCESSFUL. Completed in: 37 mins, 59 secs.
+
+Current level: 3
+Challenges left to complete level: 2
+
+Level 1: 100% [==========================================]
+Level 2: 100% [==========================================]
+Level 3:  33% [=============.............................]
+Level 4:   0% [..........................................]
+Level 5:   0% [..........................................]
+
+Type request to request a new challenge now, or come back later.
+"""
+
+
+def solution2(n):
+    if n == 1:
+        return 0
+    elif n % 2:
+        return 1 + min(solution2(n + 1), solution2(n - 1))
+    else:
+        return 1 + solution2(n >> 1)
 
 
 def main():
     test_cases = (
         ('4', 2),
         ('15', 5),
+        ('3', 2),
+        ('6', 3),
+        ('11', 5),
+        ('12', 4),
+        ('13', 5),
     )
     pprint(test_cases)
     print '-', 'expected', 'actual', 'input'
@@ -72,6 +109,22 @@ def main():
         actual = solution(in_)
         marker = '.' if actual == expected else 'F'
         print marker, expected, actual, in_
+
+
+def brute_force():
+    opaaaa = []
+    for i in count(1):
+        if i % 100:
+            print '.',
+        else:
+            print
+            print i,
+        e = solution2(i)
+        if solution(i) != e:
+            opaaaa.append((str(i), e))
+            if len(opaaaa) > 10:
+                pprint(opaaaa)
+                return
 
 
 if __name__ == '__main__':
