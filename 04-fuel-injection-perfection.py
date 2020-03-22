@@ -37,3 +37,42 @@ Test cases
 Input: solution.solution('4') Output: 2
 Input: solution.solution('15') Output: 5
 """
+from pprint import pprint
+
+
+def solution(n):
+    # that one is easy
+    value = long(n)
+    result = 0
+    while value > 1L:
+        result += 1
+        part = int(value % 4L)
+        if part == 0:
+            result += 1
+            value >>= 2
+        elif part == 1:
+            value -= 1L
+        elif part == 2:
+            value >>= 1
+        elif part == 3:
+            value += 1L
+        else:
+            raise ValueError()
+    return result  # fails tests 5 and 10 (hidden)
+
+
+def main():
+    test_cases = (
+        ('4', 2),
+        ('15', 5),
+    )
+    pprint(test_cases)
+    print '-', 'expected', 'actual', 'input'
+    for in_, expected in test_cases:
+        actual = solution(in_)
+        marker = '.' if actual == expected else 'F'
+        print marker, expected, actual, in_
+
+
+if __name__ == '__main__':
+    main()
