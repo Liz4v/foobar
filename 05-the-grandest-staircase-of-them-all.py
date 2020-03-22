@@ -123,9 +123,40 @@ def solution(n):
     return 0
 
 
+def brute_force_solution():
+    def recurse(state, new_position, n):
+        counters[n] += 1
+        if n >= 10:
+            return
+        n += 1
+        state = list(state)
+        if new_position == len(state):
+            state.append(1)
+        else:
+            state[new_position] += 1
+
+        recurse(state, 0, n)  # we can always add one to the top
+        for i in range(0, len(state) - 1):
+            if state[i] - 1 > state[i + 1]:  # can we add to the middle?
+                recurse(state, i + 1, n)
+        if state[-1] > 1:  # can we add to the end?
+            recurse(state, len(state), n)
+
+    counters = [0] * 201
+    recurse([1, 1], 0, 3)
+    pprint([(p, counters[p]) for p in range(3, 201) if counters[p]])
+
+
 def main():
     test_cases = (
         (3, 1),
+        (4, 1),
+        (5, 2),
+        (6, 3),
+        (7, 4),
+        (8, 5),
+        (9, 7),
+        (10, 9),
         (200, 487067745),
     )
     pprint(test_cases)
@@ -137,4 +168,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    brute_force_solution()
