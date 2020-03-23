@@ -119,7 +119,6 @@ Your solution must be under 32000 characters in length including new lines and a
 import bisect
 import itertools
 import math
-import time
 
 # these are the numbers for which you can make a perfect triangle
 # a bisect_left will return the minimum height of the top step; it implies ceil(sqrt(.25+2*i)-.5)
@@ -208,27 +207,28 @@ def main():
         (161, 40982539), (162, 43812109), (163, 46828031), (164, 50042055), (165, 53466623), (166, 57114843),
         (167, 61000703), (168, 65139007), (169, 69545357), (170, 74236383), (171, 79229675), (172, 84543781),
         # these were obtained with the cached very brute solution
-        (175, 102614113), (176, 109420548), (177, 116658615), (178, 124354421), (179, 132535701), (180, 141231779),
-        (181, 150473567), (182, 160293887), (183, 170727423), (184, 181810743), (185, 193582641), (186, 206084095),
-        (187, 219358314), (188, 233451097), (189, 248410815), (190, 264288461), (191, 281138047), (192, 299016607),
-        (193, 317984255), (194, 338104629), (195, 359444903), (196, 382075867), (197, 406072421), (198, 431513601),
-        (199, 458482687), (200, 487067745),
+        (173, 90198445), (174, 96214549), (175, 102614113), (176, 109420548), (177, 116658615), (178, 124354421),
+        (179, 132535701), (180, 141231779), (181, 150473567), (182, 160293887), (183, 170727423), (184, 181810743),
+        (185, 193582641), (186, 206084095), (187, 219358314), (188, 233451097), (189, 248410815), (190, 264288461),
+        (191, 281138047), (192, 299016607), (193, 317984255), (194, 338104629), (195, 359444903), (196, 382075867),
+        (197, 406072421), (198, 431513601), (199, 458482687),
         # this was given
         (200, 487067745),
     )
+    passed = 0
     for in_, expected in test_cases:
         actual = solution(in_)
-        if actual != expected:
+        if actual == expected:
+            passed += 1
+        else:
             print 'expected', expected, 'actual', actual, 'input', in_
+    print passed, 'passed'
 
 
 def enumerate_low_values():
-    t0 = time.clock()
-    for n in itertools.count(175):
-        value = very_brute_solution(n)
-        t1 = time.clock()
-        print (n, value), ',  #', t1 - t0
-        t0 = t1
+    for n in range(3, 201):
+        value = solution(n)
+        print (n, value), ','
 
 
 if __name__ == '__main__':
