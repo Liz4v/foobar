@@ -116,24 +116,59 @@ Input/output operations are not allowed.
 
 Your solution must be under 32000 characters in length including new lines and and other non-printing characters.
 """
-import math
-import pprint
+import bisect
 import itertools
+import math
+import time
+
+# these are the numbers for which you can make a perfect triangle
+# a bisect_left will return the minimum height of the top step; it implies ceil(sqrt(.25+2*i)-.5)
+thresholds = [i * (i + 1) / 2 for i in range(22)]
+
+
+def solution(n):
+    # this is exactly the same as the "very brute solution", but cached.
+    min_top = bisect.bisect_left(thresholds, n)
+    return sum(recurse(n - top, top) for top in range(min_top, n))
+
+
+class Cached:
+    def __init__(self, fn):
+        self.fn = fn
+        self.ca = {}
+
+    def __call__(self, *args):
+        val = self.ca.get(args, -1)
+        if val == -1:
+            self.ca[args] = val = self.fn(*args)
+        return val
+
+
+@Cached
+def recurse(n_remaning, prev_top):
+    if n_remaning > 2:
+        min_step = bisect.bisect_left(thresholds, n_remaning)
+        possible_steps = range(min_step, min(prev_top, n_remaning + 1))
+        return sum(recurse(n_remaning - step, step) for step in possible_steps)
+    elif n_remaning >= 0:
+        return 1
+    else:
+        raise ValueError(n_remaning, prev_top)
 
 
 def very_brute_solution(n):
-    def recurse(n_remaning, prev_top):
+    def vbs_recurse(n_remaning, prev_top):
         if n_remaning > 2:
-            min_step = int(math.ceil(math.sqrt(0.25 + 2 * n_remaning) - 0.5))
+            min_step = bisect.bisect_left(thresholds, n_remaning)
             possible_steps = range(min_step, min(prev_top, n_remaning + 1))
-            return sum(recurse(n_remaning - step, step) for step in possible_steps)
+            return sum(vbs_recurse(n_remaning - step, step) for step in possible_steps)
         elif n_remaning >= 0:
             return 1
         else:
             raise ValueError(n, n_remaning, prev_top)
 
-    min_top = int(math.ceil(math.sqrt(0.25 + 2 * n) - 0.5))
-    return sum(recurse(n - top, top) for top in range(min_top, n))
+    min_top = bisect.bisect_left(thresholds, n)
+    return sum(vbs_recurse(n - top, top) for top in range(min_top, n))
 
 
 def brutest_solution(n):
@@ -148,21 +183,52 @@ def brutest_solution(n):
 
 def main():
     test_cases = (
-        (3, 1),
-        (4, 1),
-        (5, 2),
-        (6, 3),
-        (7, 4),
-        (8, 5),
-        (9, 7),
-        (10, 9),
+        # these were obtained manually or through brutest solution
+        (3, 1), (4, 1), (5, 2), (6, 3), (7, 4), (8, 5), (9, 7), (10, 9), (11, 11), (12, 14), (13, 17), (14, 21),
+        (15, 26), (16, 31), (17, 37), (18, 45), (19, 53), (20, 63), (21, 75), (22, 88), (23, 103), (24, 121), (25, 141),
+        (26, 164), (27, 191), (28, 221), (29, 255), (30, 295), (31, 339), (32, 389), (33, 447), (34, 511), (35, 584),
+        # these were obtained through very brute solution
+        (36, 667), (37, 759), (38, 863), (39, 981), (40, 1112), (41, 1259), (42, 1425), (43, 1609), (44, 1815),
+        (45, 2047), (46, 2303), (47, 2589), (48, 2909), (49, 3263), (50, 3657), (51, 4096), (52, 4581), (53, 5119),
+        (54, 5717), (55, 6377), (56, 7107), (57, 7916), (58, 8807), (59, 9791), (60, 10879), (61, 12075), (62, 13393),
+        (63, 14847), (64, 16443), (65, 18199), (66, 20131), (67, 22249), (68, 24575), (69, 27129), (70, 29926),
+        (71, 32991), (72, 36351), (73, 40025), (74, 44045), (75, 48445), (76, 53249), (77, 58498), (78, 64233),
+        (79, 70487), (80, 77311), (81, 84755), (82, 92863), (83, 101697), (84, 111321), (85, 121791), (86, 133183),
+        (87, 145577), (88, 159045), (89, 173681), (90, 189585), (91, 206847), (92, 225584), (93, 245919), (94, 267967),
+        (95, 291873), (96, 317787), (97, 345855), (98, 376255), (99, 409173), (100, 444792), (101, 483329),
+        (102, 525015), (103, 570077), (104, 618783), (105, 671417), (106, 728259), (107, 789639), (108, 855905),
+        (109, 927405), (110, 1004543), (111, 1087743), (112, 1177437), (113, 1274117), (114, 1378303), (115, 1490527),
+        (116, 1611387), (117, 1741520), (118, 1881577), (119, 2032289), (120, 2194431), (121, 2368799), (122, 2556283),
+        (123, 2757825), (124, 2974399), (125, 3207085), (126, 3457026), (127, 3725409), (128, 4013543), (129, 4322815),
+        (130, 4654669), (131, 5010687), (132, 5392549), (133, 5802007), (134, 6240973), (135, 6711479), (136, 7215643),
+        (137, 7755775), (138, 8334325), (139, 8953855), (140, 9617149), (141, 10327155), (142, 11086967),
+        (143, 11899933), (144, 12769601), (145, 13699698), (146, 14694243), (147, 15757501), (148, 16893951),
+        (149, 18108417), (150, 19406015), (151, 20792119), (152, 22272511), (153, 23853317), (154, 25540981),
+        (155, 27342420), (156, 29264959), (157, 31316313), (158, 33504745), (159, 35839007), (160, 38328319),
+        (161, 40982539), (162, 43812109), (163, 46828031), (164, 50042055), (165, 53466623), (166, 57114843),
+        (167, 61000703), (168, 65139007), (169, 69545357), (170, 74236383), (171, 79229675), (172, 84543781),
+        # these were obtained with the cached very brute solution
+        (175, 102614113), (176, 109420548), (177, 116658615), (178, 124354421), (179, 132535701), (180, 141231779),
+        (181, 150473567), (182, 160293887), (183, 170727423), (184, 181810743), (185, 193582641), (186, 206084095),
+        (187, 219358314), (188, 233451097), (189, 248410815), (190, 264288461), (191, 281138047), (192, 299016607),
+        (193, 317984255), (194, 338104629), (195, 359444903), (196, 382075867), (197, 406072421), (198, 431513601),
+        (199, 458482687), (200, 487067745),
+        # this was given
         (200, 487067745),
     )
-    pprint.pprint(test_cases)
     for in_, expected in test_cases:
-        actual = very_brute_solution(in_)
-        marker = '.' if actual == expected else 'F'
-        print marker, 'expected', expected, 'actual', actual, 'input', in_
+        actual = solution(in_)
+        if actual != expected:
+            print 'expected', expected, 'actual', actual, 'input', in_
+
+
+def enumerate_low_values():
+    t0 = time.clock()
+    for n in itertools.count(175):
+        value = very_brute_solution(n)
+        t1 = time.clock()
+        print (n, value), ',  #', t1 - t0
+        t0 = t1
 
 
 if __name__ == '__main__':
