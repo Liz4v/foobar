@@ -155,6 +155,30 @@ def recurse(n_remaning, prev_top):
         raise ValueError(n_remaning, prev_top)
 
 
+"""
+foobar:~/the-grandest-staircase-of-them-all ekevoo$ verify solution.py 
+Verifying solution...
+All test cases passed. Use submit solution.py to submit your solution
+foobar:~/the-grandest-staircase-of-them-all ekevoo$ submit solution.py 
+Are you sure you want to submit your solution?
+[Y]es or [N]o: y
+Submitting solution...
+Submission: SUCCESSFUL. Completed in: 10 hrs, 28 mins, 13 secs.
+
+Current level: 3
+Challenges left to complete level: 1
+
+Level 1: 100% [==========================================]
+Level 2: 100% [==========================================]
+Level 3:  66% [===========================...............]
+Level 4:   0% [..........................................]
+Level 5:   0% [..........................................]
+
+Type request to request a new challenge now, or come back later.
+foobar:~/ ekevoo$ 
+"""
+
+
 def very_brute_solution(n):
     def vbs_recurse(n_remaning, prev_top):
         if n_remaning > 2:
