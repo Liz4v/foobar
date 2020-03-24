@@ -63,4 +63,5 @@ Test cases
 
 
 def solution(m):
+    # maybe use https://www.reddit.com/r/learnmath/comments/6own4g/how_to_solve_a_recursive_probability_tree/
     pass
