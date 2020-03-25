@@ -67,6 +67,9 @@ def solution(m):
     # looked at https://www.reddit.com/r/learnmath/comments/6own4g/how_to_solve_a_recursive_probability_tree/
     # doesn't quite apply but gave me inspiration to try something
 
+    if len(m) == 1:
+        return [1, 1]
+
     # preprocess matrix
     for i, row in enumerate(m):
         row[i] = 0  # values at diagonal don't matter
@@ -108,6 +111,65 @@ def solution(m):
         stray_denominator = max(f.denominator for f in terminal_states)
 
     return [f.numerator for f in terminal_states] + [common_denominator]
+
+
+"""
+foobar:~/doomsday-fuel ekevoo$ submit solution.py 
+Are you sure you want to submit your solution?
+[Y]es or [N]o: y
+Submitting solution...
+Excellent! You've destroyed Commander Lambda's doomsday device and saved Bunny Planet! But there's one small problem:
+the LAMBCHOP was a wool-y important part of her space station, and when you blew it up, you triggered a chain reaction
+that's tearing the station apart. Can you rescue the imprisoned bunnies and escape before the entire thing explodes?
+Submission: SUCCESSFUL. Completed in: 2 days, 7 hrs, 37 mins, 53 secs.
+
+Level 3 complete
+You are now on level 4
+Challenges left to complete level: 2
+
+Level 1: 100% [==========================================]
+Level 2: 100% [==========================================]
+Level 3: 100% [==========================================]
+Level 4:   0% [..........................................]
+Level 5:   0% [..........................................]
+
+Type request to request a new challenge now, or come back later.
+
+The code is strong with this one...
+You can now share your solutions with a Google recruiter!
+If you opt in, Google staffing may reach out to you regarding career opportunities.
+We will use your information in accordance with our Applicant and Candidate Privacy Policy.
+# https://careers.google.com/privacy-policy
+[#1] Do you wish to proceed?
+[Y]es [N]o [A]sk me later: y
+Please tell us a bit about yourself to help us connect you with the right recruiter. By answering these questions you
+agree to our Applicant and Candidate Privacy Policy.
+[#2] First name:
+[#3] Last name:
+[#4] Email:
+Use tab key twice to see list of available country/region choices.
+[#5] Country/Region:
+[#6] Phone number:
+[#7] Other helpful links:
+Are the above details correct?
+[Y]es or [N]o: y
+Submitting your response...
+Response saved.
+[#1] Enter current status to be routed to optimal recruiter:
+[1] Currently in high school
+[2] Currently pursuing a degree
+[3] Will complete degree within 1 year
+[4] Professional
+[5] Other
+Enter 1-5: 4
+Are the above details correct?
+[Y]es or [N]o: y
+Submitting your response...
+Your progress will be reviewed.
+But the challenge is not over yet.
+Request now.
+foobar:~/ ekevoo$
+"""
 
 
 def main():
