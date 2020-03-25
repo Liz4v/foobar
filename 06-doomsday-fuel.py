@@ -60,8 +60,75 @@ Test cases
  [0, 0, 0, 0, 0, 0],
  [0, 0, 0, 0, 0, 0]]: [0, 3, 2, 9, 14]
 """
+from fractions import Fraction
 
 
 def solution(m):
-    # maybe use https://www.reddit.com/r/learnmath/comments/6own4g/how_to_solve_a_recursive_probability_tree/
-    pass
+    # looked at https://www.reddit.com/r/learnmath/comments/6own4g/how_to_solve_a_recursive_probability_tree/
+    # doesn't quite apply but gave me inspiration to try something
+
+    # preprocess matrix
+    for i, row in enumerate(m):
+        row[i] = 0  # values at diagonal don't matter
+        denominator = sum(row) or 1
+        m[i] = [Fraction(c, denominator) for c in row]
+
+    # mark terminal states
+    is_terminal = [not any(row) for row in m]
+
+    # simplify rows away from the bottom to the top
+    for i in reversed(range(1, len(m))):
+        if is_terminal[i]:
+            continue
+        row_i = m[i]
+        for j in range(i):  # apply current row to all rows above it
+            row_j = m[j]
+            factor = row_j[i]
+            for k in range(len(m)):  # multiply into each cell
+                if i == k:
+                    row_j[i] = Fraction(0)
+                else:
+                    row_j[k] += factor * row_i[k]
+
+    # sanity check
+    top_row = m[0]
+    assert all(t or not c for c, t in zip(top_row, is_terminal)), "All nonfinal states should be zero!"
+    terminal_states = [c for c, t in zip(top_row, is_terminal) if t]
+
+    # find common denominator (kinda dumb algorithm but waddyano)
+    common_denominator = 1
+    stray_denominator = max(f.denominator for f in terminal_states)
+    while stray_denominator > 1:
+        terminal_states = [c * stray_denominator for c in terminal_states]
+        common_denominator *= stray_denominator
+        stray_denominator = max(f.denominator for f in terminal_states)
+
+    return [f.numerator for f in terminal_states] + [common_denominator]
+
+
+def main():
+    test_cases = (
+        ([[0, 2, 1, 0, 0],
+          [0, 0, 0, 3, 4],
+          [0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0]], [7, 6, 8, 21]),
+        ([[0, 1, 0, 0, 0, 1],
+          [4, 0, 0, 3, 2, 0],
+          [0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0]], [0, 3, 2, 9, 14]),
+    )
+    passed = 0
+    for in_, expected in test_cases:
+        actual = solution(in_)
+        if actual == expected:
+            passed += 1
+        else:
+            print 'expected', expected, 'actual', actual, 'input', in_
+    print passed, 'passed'
+
+
+if __name__ == '__main__':
+    main()
