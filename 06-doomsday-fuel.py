@@ -72,6 +72,7 @@ def solution(m):
         row[i] = 0  # values at diagonal don't matter
         denominator = sum(row) or 1
         m[i] = [Fraction(c, denominator) for c in row]
+        assert sum(m[i]) in (Fraction(1), Fraction(0)), "Probabilities need to sum to one or zero!"
 
     # mark terminal states
     is_terminal = [not any(row) for row in m]
@@ -85,10 +86,13 @@ def solution(m):
             row_j = m[j]
             factor = row_j[i]
             for k in range(len(m)):  # multiply into each cell
-                if i == k:
-                    row_j[i] = Fraction(0)
+                if k in (i, j):
+                    row_j[k] = Fraction(0)
                 else:
                     row_j[k] += factor * row_i[k]
+            denominator = sum(row_j) or 1
+            for k in range(len(m)):  # ensure we still have probabilities that add to one
+                row_j[k] /= denominator
 
     # sanity check
     top_row = m[0]
