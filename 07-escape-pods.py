@@ -62,7 +62,18 @@ Test cases
 
 
 def solution(entrances, exits, path):
-    return sum(map(len, (entrances, exits, path)))
+    # start by erasing transitions that don't make sense
+    indexes = range(len(path))
+    for i in indexes:
+        path[i][i] = 0
+        if i in entrances:  # no point returning to an entrance
+            for j in indexes:
+                path[j][i] = 0
+        elif i in exits:  # no point leaving an exit
+            for j in indexes:
+                path[i][j] = 0
+
+    return sum(sum(row) for row in path)  # FIXME
 
 
 def main():
@@ -88,10 +99,10 @@ def main():
                     [9, 9, 9, 9, 0]], 7),
         ([0], [1], [[234, 345],
                     [123, 567]], 345),
-        ([0], [3], [[0, 7, 7, 0],
+        ([0], [3], [[0, 7, 7, 1],
                     [2, 0, 5, 6],
                     [2, 5, 0, 6],
-                    [0, 0, 0, 0]], 6),
+                    [3, 3, 3, 0]], 13),
     )
     passed = 0
     for entrances, exits, path, expected in test_cases:
