@@ -73,6 +73,8 @@ def solution(entrances, exits, path):
             for j in indexes:
                 path[i][j] = 0
 
+    # This is promising: https://cs.stackexchange.com/a/2480
+
     return sum(sum(row) for row in path)  # FIXME
 
 
@@ -110,9 +112,9 @@ def main():
         if actual == expected:
             passed += 1
         else:
-            print 'expected', expected, 'actual', actual, 'input', entrances, exits, path
-    print passed, 'passed'
+            print "expected", expected, "actual", actual, "input", entrances, exits, path
+    print passed, "passed"
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
