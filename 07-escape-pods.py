@@ -59,23 +59,46 @@ Test cases
                  [0, 0, 0, 0, 0, 0],
                  [0, 0, 0, 0, 0, 0]]: 16
 """
+from collections import namedtuple
+
+EXIT = object()
 
 
 def solution(entrances, exits, path):
-    # start by erasing transitions that don't make sense
-    indexes = range(len(path))
-    for i in indexes:
-        path[i][i] = 0
-        if i in entrances:  # no point returning to an entrance
-            for j in indexes:
-                path[j][i] = 0
-        elif i in exits:  # no point leaving an exit
-            for j in indexes:
-                path[i][j] = 0
-
+    indices = range(len(path))
     # This is promising: https://cs.stackexchange.com/a/2480
+    rooms = build_graph(entrances, exits, path)
+    # TODO create a breadth first search iterator that short circuits corridors at full capacity
+    # TODO count corridors appropriately
 
-    return sum(sum(row) for row in path)  # FIXME
+
+def build_graph(entrances, exits, path):
+    indices = range(len(path))
+    rooms = [Room(i, EXIT if i in exits else {}) for i in indices]
+    for i, room in enumerate(rooms):
+        # erase transitions that don't make sense
+        if room.door is EXIT:
+            continue
+        if i in entrances:
+            for j in indices:
+                path[j][i] = 0
+        # save transitions in graph
+        for j in indices:
+            capacity = path[i][j]
+            if capacity:
+                room.door[j] = Corridor(capacity)
+    return frozenset(r for r in rooms if r.i in entrances)
+
+
+class Room(namedtuple("Room", ("i", "door"))):
+    def __hash__(self):
+        return hash(self.i)
+
+
+class Corridor:
+    def __init__(self, capacity):
+        self.capacity = capacity
+        self.use = 0
 
 
 def main():
