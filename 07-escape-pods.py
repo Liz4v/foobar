@@ -169,6 +169,29 @@ def path_contains(path, searches):
     return False
 
 
+"""
+foobar:~/escape-pods ekevoo$ verify solution.py 
+Verifying solution...
+All test cases passed. Use submit solution.py to submit your solution
+foobar:~/escape-pods ekevoo$ submit solution.py 
+Are you sure you want to submit your solution?
+[Y]es or [N]o: y
+Submitting solution...
+Submission: SUCCESSFUL. Completed in: 2 days, 1 hr, 5 mins, 49 secs.
+
+Current level: 4
+Challenges left to complete level: 1
+
+Level 1: 100% [==========================================]
+Level 2: 100% [==========================================]
+Level 3: 100% [==========================================]
+Level 4:  50% [=====================.....................]
+Level 5:   0% [..........................................]
+
+Type request to request a new challenge now, or come back later.
+"""
+
+
 def main():
     test_cases = (
         ([0], [3], [[0, 7, 0, 0],
