@@ -59,46 +59,114 @@ Test cases
                  [0, 0, 0, 0, 0, 0],
                  [0, 0, 0, 0, 0, 0]]: 16
 """
-from collections import namedtuple
+import collections
+from itertools import izip, islice
 
+INFINITE_CAPACITY_CORRIDOR = 50 * 2000000
 EXIT = object()
 
 
 def solution(entrances, exits, path):
     indices = range(len(path))
     # This is promising: https://cs.stackexchange.com/a/2480
-    rooms = build_graph(entrances, exits, path)
-    # TODO create a breadth first search iterator that short circuits corridors at full capacity
-    # TODO count corridors appropriately
+    start, end = build_graph(entrances, exits, path)
+    return sum(breadth_first_yield_path_capacities(start, end))
 
 
 def build_graph(entrances, exits, path):
     indices = range(len(path))
-    rooms = [Room(i, EXIT if i in exits else {}) for i in indices]
+    rooms = [Room(i) for i in indices]
+    # create two virtual rooms to unify entrances and exits, also discard pointless transitions
+    start, end = Room("in"), Room("out")
     for i, room in enumerate(rooms):
-        # erase transitions that don't make sense
-        if room.door is EXIT:
-            continue
+        if i in exits:
+            room[end] = INFINITE_CAPACITY_CORRIDOR
+            for j in indices:
+                path[i][j] = 0
         if i in entrances:
+            start[room] = INFINITE_CAPACITY_CORRIDOR
             for j in indices:
                 path[j][i] = 0
-        # save transitions in graph
-        for j in indices:
-            capacity = path[i][j]
-            if capacity:
-                room.door[j] = Corridor(capacity)
-    return frozenset(r for r in rooms if r.i in entrances)
+        path[i][i] = 0
+    # save transitions in graph
+    for i, room in enumerate(rooms):
+        for j, next_room in enumerate(rooms):
+            corridor = path[i][j]
+            if corridor and i != j:
+                room[next_room] = corridor
+    return start, end
 
 
-class Room(namedtuple("Room", ("i", "door"))):
+def breadth_first_yield_path_capacities(start, end):
+    # transcribed from wikipedia, yay!
+    queue = collections.deque()
+    queue.append((start,))
+    while queue:
+        path = queue.popleft()
+        here = path[-1]
+        if here is end:
+            use = calculate_use(path)
+            depleted_paths = consume_use(path, use)
+            if depleted_paths:
+                queue = collections.deque(p for p in queue if not path_contains(p, depleted_paths))
+            yield use
+        else:
+            for there, corridor in here.iteritems():
+                if corridor and there not in path:
+                    queue.append(path + (there,))
+
+
+class Room(dict):
+    """ Keys are connected destination rooms. Values are the capacity of the corridor. """
+
+    def __init__(self, name):
+        dict.__init__(self)
+        self.name = "<Room %s>" % name
+
     def __hash__(self):
-        return hash(self.i)
+        return hash(id(self))
+
+    def __repr__(self):
+        return self.name
+
+    def tree(self, corridor="", indent="", seen=()):
+        print indent, repr(self), str(corridor)
+        if self in seen:
+            return
+        else:
+            seen += (self,)
+        indent += " "
+        for k, v in self.iteritems():
+            k.tree(v, indent, seen)
 
 
-class Corridor:
-    def __init__(self, capacity):
-        self.capacity = capacity
-        self.use = 0
+def calculate_use(path):
+    """ Calculates the bottleneck in the found path. """
+    return min(a[b] for a, b in izip(islice(path, 0, len(path) - 1), islice(path, 1, len(path))))
+
+
+def consume_use(path, use):
+    """ Reduces the capacity of each corridor in the path. Returns corridors that just hit full capacity. """
+    depleted = {}
+    for a, b in izip(islice(path, 0, len(path) - 1), islice(path, 1, len(path))):
+        a[b] -= use
+        if a[b] == 0:
+            del a[b]
+            depleted[a] = b
+    return depleted
+
+
+def path_contains(path, searches):
+    """ Checks whether the path contain any pair represented in the searches dict. """
+    iterator = iter(path)
+    for room1 in iterator:
+        while room1 in searches:
+            room2 = next(iterator, None)
+            if searches[room1] is room2:
+                return True
+            else:
+                room1 = room2
+    return False
 
 
 def main():
