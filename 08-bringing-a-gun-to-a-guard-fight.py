@@ -60,7 +60,8 @@ def solution(dimensions, your_position, guard_position, distance):
     Point.beam_distance = distance * distance
     agent = Point("agent", your_position)
     guard = Point("guard", guard_position)
-    return MirrorProjectionsSweeper(agent, guard).sweep()
+    MirrorProjectionsSweeper(agent, guard).sweep()
+    return agent.count_bearings(guard)
 
 
 class Point(object):
@@ -123,6 +124,13 @@ class Point(object):
             new_y = self.dimensions[1] * mirror_y + self.y
         return Point(self.name, [new_x, new_y])
 
+    def count_bearings(self, target):
+        return sum(
+            1
+            for bearing, (distance, target_name) in self.targets_by_bearing.iteritems()
+            if target_name == target.name
+        )
+
 
 class MirrorProjectionsSweeper:
     def __init__(self, agent, guard):
@@ -172,9 +180,36 @@ class MirrorProjectionsSweeper:
         return max(self.agent.probe(p.project(x, y)) for p in points_to_be_mirrored) >= PROBE_HIT
 
 
+"""
+foobar:~/bringing-a-gun-to-a-guard-fight ekevoo$ verify solution.py 
+Verifying solution...
+Test 1 passed!
+Test 2 passed!
+Test 3 failed  [Hidden]
+Test 4 passed! [Hidden]
+Test 5 passed! [Hidden]
+Test 6 passed! [Hidden]
+Test 7 passed! [Hidden]
+Test 8 passed! [Hidden]
+Test 9 passed! [Hidden]
+Test 10 passed! [Hidden]
+"""
+
+
 def main():
-    pass
+    test_cases = (
+        ([3, 2], [1, 1], [2, 1], 4, 7),
+        ([300, 275], [150, 150], [185, 100], 500, 9),
+    )
+    passed = 0
+    for dimensions, your_position, guard_position, distance, expected in test_cases:
+        actual = solution(dimensions, your_position, guard_position, distance)
+        if actual == expected:
+            passed += 1
+        else:
+            print "expected", expected, "actual", actual, "input", dimensions, your_position, guard_position, distance
+    print passed, "passed"
 
 
 if __name__ == '__main__':
-    print main()
+    main()
