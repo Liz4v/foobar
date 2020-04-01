@@ -163,9 +163,32 @@ class MirrorProjectionsSweeper:
 
 
 """
-foobar:~/bringing-a-gun-to-a-guard-fight ekevoo$ verify solution.py
-Verifying solution...
-All test cases passed. Use submit solution.py to submit your solution
+foobar:~/bringing-a-gun-to-a-guard-fight ekevoo$ submit solution.py 
+Are you sure you want to submit your solution?
+[Y]es or [N]o: y
+Submitting solution...
+Oh no! You escaped Commander Lambda's exploding space station - but so did she, and she's definitely not happy with you.
+She's chasing you in her heavily-armed starfighter, while you and your bunny refugees are stuck in these lumbering
+escape pods. It'll take all your wits and cleverness to escape such a hare-y situation, so you'd better hop to it!
+Submission: SUCCESSFUL. Completed in: 3 days, 6 hrs, 5 mins, 27 secs.
+
+Level 4 complete
+You are now on level 5
+Challenges left to complete level: 1
+
+Level 1: 100% [==========================================]
+Level 2: 100% [==========================================]
+Level 3: 100% [==========================================]
+Level 4: 100% [==========================================]
+Level 5:   0% [..........................................]
+
+It's dangerous to go alone! To invite a friend to try a challenge, send the link below. This is a single-use code, so
+choose wisely.
+
+Refer a friend: [link] (Unused)
+Refer a friend: [link] (Unused)
+
+Type request to request a new challenge now, or come back later.
 """
 
 
