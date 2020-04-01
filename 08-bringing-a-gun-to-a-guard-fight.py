@@ -41,9 +41,6 @@ Test cases
 from fractions import Fraction
 from itertools import count
 
-PROBE_MISS = 0
-PROBE_OCCLUDED = 1
-PROBE_HIT = 2
 TOO_FAR = 10000 ** 2 + 1
 
 
@@ -58,8 +55,8 @@ def solution(dimensions, your_position, guard_position, distance):
     """
     Point.dimensions = dimensions
     Point.beam_distance = distance * distance
-    agent = Point("agent", your_position)
-    guard = Point("guard", guard_position)
+    agent = Point(your_position)
+    guard = Point(guard_position)
     MirrorProjectionsSweeper(agent, guard).sweep()
     return agent.count_bearings(guard)
 
@@ -68,40 +65,36 @@ class Point(object):
     dimensions = [1, 1]
     beam_distance = 0
 
-    def __init__(self, name, position):
+    def __init__(self, position, original=None):
         """
-        :type name: str
         :type position: list[int]
+        :type original: Point
         """
-        self.name = name
+        self.original = original or self
         self.x, self.y = position
         self.targets_by_bearing = {}
 
     def probe(self, target):
         """
-        Try to shoot at the bearing of that target. Returns an enum value PROBE_* (I miss Python 3).
+        Try to shoot at the bearing of that target. Returns whether it was a hit. Saves bearing effect.
         :type target: Point
-        :rtype: int
+        :rtype: bool
         """
         bx = target.x - self.x
         by = target.y - self.y
         distance = bx * bx + by * by
         if distance > self.beam_distance:
-            return PROBE_MISS
+            return False  # MISS
         bearing = self.to_bearing(bx, by)
         curr_distance, _ = self.targets_by_bearing.get(bearing, (TOO_FAR, None))
         if distance >= curr_distance:
-            return PROBE_OCCLUDED
-        self.targets_by_bearing[bearing] = distance, target.name
-        return PROBE_HIT
+            return True  # OCCLUDED
+        self.targets_by_bearing[bearing] = distance, target.original
+        return True  # HIT
 
     @staticmethod
     def to_bearing(x, y):
-        """
-        Converts any vector into a co-prime pair representing the bearing of that vector.
-        :type x: int
-        :type y: int
-        """
+        """ Converts any vector into a co-prime pair representing the bearing of that vector. """
         if y > 0:
             fraction = Fraction(x, y)
             return fraction.numerator, fraction.denominator
@@ -122,14 +115,11 @@ class Point(object):
             new_y = self.dimensions[1] * (mirror_y + 1) - self.y
         else:
             new_y = self.dimensions[1] * mirror_y + self.y
-        return Point(self.name, [new_x, new_y])
+        return Point([new_x, new_y], self)
 
     def count_bearings(self, target):
-        return sum(
-            1
-            for bearing, (distance, target_name) in self.targets_by_bearing.iteritems()
-            if target_name == target.name
-        )
+        """ Count all bearings that hit the given target. """
+        return sum(1 for _, (_, t) in self.targets_by_bearing.iteritems() if t is target)
 
 
 class MirrorProjectionsSweeper:
@@ -150,12 +140,8 @@ class MirrorProjectionsSweeper:
 
     def y1_sweep(self, iterator):
         """ Sweep Y-wards in one direction indicated by the iterator. """
-        miss_count = 0
-        for y in iterator:
-            if not self.x_sweep(y):
-                miss_count += 1
-            if miss_count > 2:
-                return
+        while self.x_sweep(next(iterator)):
+            pass
 
     def x_sweep(self, y):
         """ Sweep X-wards in all directions. """
@@ -165,34 +151,21 @@ class MirrorProjectionsSweeper:
     def x1_sweep(self, y, iterator):
         """ Sweep X-wards in the direction indicated by the iterator. """
         hit = False
-        miss_count = 0
-        for x in iterator:
-            if self.probe(x, y):
-                hit = True
-            else:
-                miss_count += 1
-            if miss_count > 2:
-                return hit
+        while self.probe(next(iterator), y):
+            hit = True
+        return hit
 
     def probe(self, x, y):
         """ Probe this mirror projection. Return whether any target was hit. """
-        points_to_be_mirrored = self.guard, self.agent
-        return max(self.agent.probe(p.project(x, y)) for p in points_to_be_mirrored) >= PROBE_HIT
+        guard_hit = self.agent.probe(self.guard.project(x, y))
+        agent_hit = self.agent.probe(self.agent.project(x, y))
+        return guard_hit or agent_hit
 
 
 """
-foobar:~/bringing-a-gun-to-a-guard-fight ekevoo$ verify solution.py 
+foobar:~/bringing-a-gun-to-a-guard-fight ekevoo$ verify solution.py
 Verifying solution...
-Test 1 passed!
-Test 2 passed!
-Test 3 failed  [Hidden]
-Test 4 passed! [Hidden]
-Test 5 passed! [Hidden]
-Test 6 passed! [Hidden]
-Test 7 passed! [Hidden]
-Test 8 passed! [Hidden]
-Test 9 passed! [Hidden]
-Test 10 passed! [Hidden]
+All test cases passed. Use submit solution.py to submit your solution
 """
 
 
