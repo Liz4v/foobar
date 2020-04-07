@@ -46,10 +46,67 @@ possible previous states were p (given above) as well as its horizontal and vert
 The width of the grid will be between 3 and 50 inclusive, and the height of the grid will be between 3 and 9 inclusive.
 The answer will always be less than one billion (10^9).
 """
+import copy
+import itertools
 
 
 def solution(g):
+    Grid.from_grid(g).print_lines()
     return len(g)
+
+
+SET_ONE_BIT = (1, 2, 4, 8, 16, 32, 64, 128)
+RESET_ONE_BIT = tuple(~b & 255 for b in SET_ONE_BIT)
+BYTE_TO_BITMAP = tuple("".join("O" if byte & b else "." for b in SET_ONE_BIT) for byte in range(256))
+
+
+class Grid:
+    def __init__(self, width, height):
+        self.w = width
+        self.page = (width + 7) / 8  # page: byte width of each row
+        self.h = height
+        self.b = bytearray(height * self.page)  # buffer, or bitmap
+
+    @staticmethod
+    def from_grid(g):
+        grid = Grid(len(g[0]), len(g))
+        for y, row in enumerate(g):
+            for x, cell in enumerate(row):
+                if cell:
+                    grid[x, y] = True
+        return grid
+
+    def __setitem__(self, key, value):
+        x, y = key
+        byte = y * self.page + x / 8
+        bit = x % 8
+        if value:
+            self.b[byte] |= SET_ONE_BIT[bit]
+        else:
+            self.b[byte] &= RESET_ONE_BIT[bit]
+
+    def __getitem__(self, key):
+        x, y = key
+        byte = y * self.page + x / 8
+        bit = x % 8
+        return bool(self.b[byte] & SET_ONE_BIT[bit])
+
+    def __nonzero__(self):
+        return bool(self.w and self.h)
+
+    def to_lines(self):
+        all_parts = iter(BYTE_TO_BITMAP[b] for b in self.b)
+        for line_parts in iter(lambda: tuple(itertools.islice(all_parts, self.page)), ()):
+            yield "".join(line_parts)[:self.w]
+
+    def print_lines(self):
+        for line in self.to_lines():
+            print line
+
+    def clone(self):
+        clone = copy.copy(self)
+        clone.b = bytearray(self.b)
+        return clone
 
 
 def main():
@@ -73,7 +130,7 @@ def main():
         if actual == expected:
             passed += 1
         else:
-            print "expected", expected, "actual", actual, "input", grid
+            print "expected", expected, "actual", actual
     print passed, "passed"
 
 
