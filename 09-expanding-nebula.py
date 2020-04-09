@@ -58,14 +58,15 @@ def solution(g):
 SET_ONE_BIT = (1, 2, 4, 8, 16, 32, 64, 128)
 RESET_ONE_BIT = tuple(~b & 255 for b in SET_ONE_BIT)
 BYTE_TO_BITMAP = tuple("".join("O" if byte & b else "." for b in SET_ONE_BIT) for byte in range(256))
+BIT_PAIRS = tuple(i | j for i, j in zip(SET_ONE_BIT[:-1], SET_ONE_BIT[1:]))
 
 
 class Grid:
     def __init__(self, width, height):
         self.w = width
-        self.page = (width + 7) / 8  # page: byte width of each row
+        self.page = width / 8 + 1  # page: byte width of each row. we need at least one bit for elbow room.
         self.h = height
-        self.b = bytearray(height * self.page)  # buffer, or bitmap
+        self.b = bytearray(height * self.page + 1)  # buffer, or bitmap. the +1 is also elbow room.
 
     @staticmethod
     def from_grid(g):
@@ -107,6 +108,46 @@ class Grid:
         clone = copy.copy(self)
         clone.b = bytearray(self.b)
         return clone
+
+    def to_next_grid(self):
+        if self.h >= 2 and self.w >= 2:
+            return self.clone()._reduce_to_next_grid()
+        else:
+            return None  # too small!
+
+    def _reduce_to_next_grid(self):
+        self.h -= 1
+        self.w -= 1
+        # this is the loop that requires all the elbow room we made before.
+        for i1, i2 in zip(range(self.page * self.h), itertools.count(self.page)):
+            byte_pair = self.b[i1], self.b[i2]
+            # handle the easy cases first
+            for bit in range(7):
+                four_bits = sorted(by & BIT_PAIRS[bit] for by in byte_pair)
+                if four_bits[0] == 0 and four_bits[1] in SET_ONE_BIT:
+                    self.b[i1] |= SET_ONE_BIT[bit]
+                else:
+                    self.b[i1] &= RESET_ONE_BIT[bit]
+            # boundary case: each bit resides in a different byte. just count the nonzeroes.
+            last_bit = (byte_pair[0] & SET_ONE_BIT[7], self.b[i1 + 1] & SET_ONE_BIT[0],
+                        byte_pair[1] & SET_ONE_BIT[7], self.b[i2 + 1] & SET_ONE_BIT[0])
+            if sum(map(bool, last_bit)) == 1:  # False+True==1; True+True==2.
+                self.b[i1] |= SET_ONE_BIT[7]
+            else:
+                self.b[i1] &= RESET_ONE_BIT[7]
+        # discard the last line
+        self.b = self.b[:-self.page]
+        self.b[-1] = 0  # the trailing byte must always be zero
+        # clear the last column
+        reset_mask = RESET_ONE_BIT[self.w % 8]
+        for i in range(self.page - 1, self.h * self.page, self.page):
+            self.b[i] &= reset_mask
+        # do we need to reduce the buffer horizontally, too?
+        if self.w % 8 == 7:
+            generator = (self.b[i:i + self.page - 1] for i in range(0, self.h * self.page, self.page))
+            self.b = reduce(bytearray.__add__, generator)
+            self.page -= 1
+        return self
 
 
 def main():
