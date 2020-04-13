@@ -51,7 +51,11 @@ import itertools
 
 
 def solution(g):
-    Grid.from_grid(g).print_lines()
+    grid = Grid.from_grid(g)
+    while grid:
+        grid.print_lines()
+        print("~")
+        grid = grid.to_next_grid()
     return len(g)
 
 
@@ -96,7 +100,7 @@ class Grid:
         return bool(self.w and self.h)
 
     def to_lines(self):
-        all_parts = iter(BYTE_TO_BITMAP[b] for b in self.b)
+        all_parts = iter(BYTE_TO_BITMAP[b] for b in itertools.islice(self.b, self.page * self.h))
         for line_parts in iter(lambda: tuple(itertools.islice(all_parts, self.page)), ()):
             yield "".join(line_parts)[:self.w]
 
