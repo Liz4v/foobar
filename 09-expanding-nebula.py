@@ -54,7 +54,6 @@ def solution(g):
     grid = Grid.from_grid(g)
     while grid:
         grid.print_lines()
-        print("~")
         grid = grid.to_next_grid()
     return len(g)
 
@@ -105,6 +104,7 @@ class Grid:
             yield "".join(line_parts)[:self.w]
 
     def print_lines(self):
+        print repr(self)
         for line in self.to_lines():
             print line
 
@@ -149,9 +149,12 @@ class Grid:
         # do we need to reduce the buffer horizontally, too?
         if self.w % 8 == 7:
             generator = (self.b[i:i + self.page - 1] for i in range(0, self.h * self.page, self.page))
-            self.b = reduce(bytearray.__add__, generator)
+            self.b = reduce(bytearray.__add__, generator) + b'\0'
             self.page -= 1
         return self
+
+    def __repr__(self):
+        return "<%dx%d Grid, %d bytes>" % (self.w, self.h, len(self.b))
 
 
 def main():
