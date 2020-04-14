@@ -51,9 +51,9 @@ import itertools
 
 def solution(g):
     grid = Grid.from_grid(g)
-    while grid:
-        grid.print_lines()
-        grid = grid.to_next_grid()
+    grid.print_lines()
+    prev = grid.make_previous_grid()
+    prev.print_lines()
     return len(g)
 
 
@@ -94,14 +94,30 @@ class Grid(object):
         for line_parts in iter(lambda: tuple(itertools.islice(all_parts, self.w)), ()):
             print "".join(line_parts)
 
+    def _square(self, x, y):
+        return (
+            self._key_to_position(x, y),
+            self._key_to_position(x + 1, y),
+            self._key_to_position(x, y + 1),
+            self._key_to_position(x + 1, y + 1),
+        )
+
     def to_next_grid(self):
         if self.h < 2 or self.w < 2:
             return None  # too small!
         new = Grid(self.w - 1, self.h - 1)
         for y in range(new.h):
             for x in range(new.w):
-                coords = ((x, y), (x, y + 1), (x + 1, y), (x + 1, y + 1))
-                new[x, y] = sum(bool(self[c]) for c in coords) == 1
+                new[x, y] = sum(bool(self.b[p]) for p in self._square(x, y)) == 1
+        return new
+
+    def make_previous_grid(self):
+        new = Grid(self.w + 1, self.h + 1)
+        for y in range(self.h):
+            for x in range(self.w):
+                if self[x, y]:
+                    for p in new._square(x, y):
+                        new.b[p] += 1
         return new
 
 
