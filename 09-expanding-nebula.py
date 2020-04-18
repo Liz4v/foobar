@@ -46,36 +46,34 @@ possible previous states were p (given above) as well as its horizontal and vert
 The width of the grid will be between 3 and 50 inclusive, and the height of the grid will be between 3 and 9 inclusive.
 The answer will always be less than one billion (10^9).
 """
+import copy
 import itertools
 
 
 def solution(g):
-    grid = Grid.from_grid(g)
-    grid.print_lines()
-    prev = grid.make_previous_grid()
-    prev.print_lines()
+    grid = Grid(len(g[0]), len(g), (bool(cell) for y, row in enumerate(g) for x, cell in enumerate(row)))
+    ppg = grid.generate_partial_parent_grids()
+    for grid in ppg:
+        grid.print_lines()
     return len(g)
 
 
 class Grid(object):
-    def __init__(self, width, height):
+    def __init__(self, width, height, contents):
         self.w = width
         self.h = height
-        self.b = [0 for _ in range(width * height)]
-
-    @classmethod
-    def from_grid(cls, g):
-        grid = cls(len(g[0]), len(g))
-        for y, row in enumerate(g):
-            for x, cell in enumerate(row):
-                grid[x, y] = cell
-        return grid
+        if isinstance(contents, str):
+            self.buffer = [contents for _ in range(width * height)]
+        else:
+            iterator = iter(contents)
+            self.buffer = list(iterator)
+            assert width * height == len(self.buffer)
 
     def __setitem__(self, key, value):
-        self.b[self._key_to_position(*key)] = value
+        self.buffer[self._key_to_position(*key)] = value
 
     def __getitem__(self, key):
-        return self.b[self._key_to_position(*key)]
+        return self.buffer[self._key_to_position(*key)]
 
     def _key_to_position(self, x, y):
         assert 0 <= x < self.w
@@ -83,18 +81,19 @@ class Grid(object):
         return y * self.w + x
 
     def __len__(self):
-        return len(self.b)
+        return len(self.buffer)
 
     def __repr__(self):
         return "<Grid %dx%d>" % (self.w, self.h)
 
     def print_lines(self):
         print repr(self)
-        all_parts = iter(_to_char(v) for v in self.b)
+        all_parts = iter(_to_char(v) for v in self.buffer)
         for line_parts in iter(lambda: tuple(itertools.islice(all_parts, self.w)), ()):
             print "".join(line_parts)
 
-    def _square(self, x, y):
+    def pos4(self, x, y):
+        """ Generates the four positions that are "parents" in the previous grid. """
         return (
             self._key_to_position(x, y),
             self._key_to_position(x + 1, y),
@@ -105,20 +104,40 @@ class Grid(object):
     def to_next_grid(self):
         if self.h < 2 or self.w < 2:
             return None  # too small!
-        new = Grid(self.w - 1, self.h - 1)
-        for y in range(new.h):
-            for x in range(new.w):
-                new[x, y] = sum(bool(self.b[p]) for p in self._square(x, y)) == 1
+        w, h = self.w - 1, self.h - 1
+        contents = (sum(bool(self.buffer[p]) for p in self.pos4(x, y)) == 1 for y in range(h) for x in range(w))
+        new = Grid(w, h, contents)
         return new
 
-    def make_previous_grid(self):
-        new = Grid(self.w + 1, self.h + 1)
-        for y in range(self.h):
-            for x in range(self.w):
-                if self[x, y]:
-                    for p in new._square(x, y):
-                        new.b[p] += 1
-        return new
+    def generate_partial_parent_grids(self):
+        """
+        Partial parent grids are grids that have the correct values that yield the "True" cells,
+        but not necessarily for the "False" cells just yet.
+        :rtype list[Grid]
+        """
+        coords_with_true = [(x, y) for y in range(self.h) for x in range(self.w) if self[x, y]]
+
+        def fn(grid, i):  # recursive function to fill parent grids
+            if i == len(coords_with_true):
+                yield grid
+
+            positions = grid.pos4(*coords_with_true[i])
+            if any(grid.buffer[p] is True for p in positions):
+                for p in positions:
+                    if grid.buffer[p] is "x":
+                        grid.buffer[p] = False
+                for sub_grid in fn(grid, i + 1):
+                    yield sub_grid
+
+            for p1 in positions:
+                if grid.buffer[p1] is "x":
+                    better = copy.deepcopy(grid)
+                    for p2 in positions:
+                        better.buffer[p2] = p1 == p2
+                    for sub_grid in fn(better, i + 1):
+                        yield sub_grid
+
+        return fn(Grid(self.w + 1, self.h + 1, "x"), 0)
 
 
 def _to_char(value):
@@ -128,8 +147,6 @@ def _to_char(value):
         return "."
     elif isinstance(value, int):
         return str(int(value)) if value in range(10) else "-" if value < 10 else "+"
-    elif value is None:
-        return "x"
     elif isinstance(value, str):
         return value[0] if value else '"'
     else:
