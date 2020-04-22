@@ -47,17 +47,25 @@ The width of the grid will be between 3 and 50 inclusive, and the height of the 
 The answer will always be less than one billion (10^9).
 """
 import collections
-import itertools
+import copy
+
+import enum
+
+
+class Cell(enum.Enum):
+    space = "."
+    unknown = "x"
+    gas = "O"
+
+    @classmethod
+    def make(cls, value):
+        return value if isinstance(value, Cell) else cls.gas if value else cls.space
 
 
 def solution(g):
     grid = Grid(len(g[0]), len(g), g)
-    while grid:
+    for grid in grid.generate_partial_parent_grids():
         grid.print_lines()
-        grid = grid.to_next_grid()
-    # ppg = grid.generate_partial_parent_grids()
-    # for grid in ppg:
-    #     grid.print_lines()
     return len(g)
 
 
@@ -93,25 +101,35 @@ class Key(collections.namedtuple("Key", ("x", "y"))):
     def left(self):
         return Key(self.x - 1, self.y)
 
-    def children(self, width, height):
+    def children(self, grid):
         if self.y > 0:
             up = self.up
             if self.x > 0:
                 yield up.left
-            if self.x < width:
+            if self.x < grid.w:
                 yield up
-        if self.y > height:
+        if self.y > grid.h:
             if self.x > 0:
                 yield self.left
-            if self.x < width:
+            if self.x < grid.w:
                 yield self
+
+    def forward(self, grid):
+        candidate = self.right
+        if candidate.x != grid.w:
+            return candidate
+        candidate = Key(0, self.y + 1)
+        if candidate.y != grid.h:
+            return candidate
+        return None
 
 
 class Grid(object):
     def __init__(self, width, height, contents):
         self.w = width
         self.h = height
-        self.g = contents if isinstance(contents, list) else [[contents for _ in range(width)] for _ in range(height)]
+        traverse = isinstance(contents, list)
+        self.g = [[Cell.make(contents[y][x] if traverse else contents) for x in range(width)] for y in range(height)]
 
     def __setitem__(self, key, value):
         key = Key.validate(key, self.w, self.h)
@@ -124,19 +142,13 @@ class Grid(object):
     def __len__(self):
         return self.w * self.h
 
-    def __iter__(self):
-        return itertools.izip(
-            (Key(x, y) for y in range(self.h) for x in range(self.w)),
-            itertools.chain.from_iterable(self.g),
-        )
-
     def __repr__(self):
         return "<Grid %dx%d>" % (self.w, self.h)
 
     def print_lines(self):
         print repr(self)
         for line in self.g:
-            print "".join(map(_to_char, line))
+            print "".join(cell.value for cell in line)
 
     def to_next_grid(self):
         if self.h < 2 or self.w < 2:
@@ -151,48 +163,41 @@ class Grid(object):
         ])
         return new
 
-    # def generate_partial_parent_grids(self):
-    #     """
-    #     Partial parent grids are grids that have the correct values that yield the "True" cells,
-    #     but not necessarily for the "False" cells just yet.
-    #     :rtype list[Grid]
-    #     """
-    #     coords_with_true = [(x, y) for y in range(self.h) for x in range(self.w) if self[x, y]]
-    #
-    #     def fn(grid, i):  # recursive function to fill parent grids
-    #         if i == len(coords_with_true):
-    #             yield grid
-    #
-    #         positions = grid.pos4(*coords_with_true[i])
-    #         if any(grid.buffer[p] is True for p in positions):
-    #             for p in positions:
-    #                 if grid.buffer[p] is "x":
-    #                     grid.buffer[p] = False
-    #             for sub_grid in fn(grid, i + 1):
-    #                 yield sub_grid
-    #
-    #         for p1 in positions:
-    #             if grid.buffer[p1] is "x":
-    #                 better = copy.deepcopy(grid)
-    #                 for p2 in positions:
-    #                     better.buffer[p2] = p1 == p2
-    #                 for sub_grid in fn(better, i + 1):
-    #                     yield sub_grid
-    #
-    #     return fn(Grid(self.w + 1, self.h + 1, "x"), 0)
+    def iterate_until_collapse(self):
+        grid = self
+        while grid:
+            yield grid
+            grid = grid.to_next_grid()
 
+    def generate_partial_parent_grids(self):
+        """ Partial parent grids are grids that have the correct values that yield the "True" cells,
+            but not necessarily for the "False" cells just yet. """
+        coords_with_true = [(x, y) for y in range(self.h) for x in range(self.w) if self[x, y]]
 
-def _to_char(value):
-    if value is True:
-        return "O"
-    elif value is False:
-        return "."
-    elif isinstance(value, int):
-        return str(int(value)) if value in range(10) else "-" if value < 10 else "+"
-    elif isinstance(value, str):
-        return value[0] if value else '"'
-    else:
-        return "?"
+        def fn(grid, key):  # recursive function to fill parent grids
+            """ :type grid: Grid
+                :type key: Key
+                :rtype collections.Iterable[Grid] """
+            if not key:
+                yield grid
+
+            positions = grid.pos4(*coords_with_true[i])
+            if any(grid.buffer[p] is True for p in positions):
+                for p in positions:
+                    if grid.buffer[p] is Cell.unknown:
+                        grid.buffer[p] = False
+                for sub_grid in fn(grid, i + 1):
+                    yield sub_grid
+
+            for p1 in positions:
+                if grid.buffer[p1] is Cell.unknown:
+                    better = copy.deepcopy(grid)
+                    for p2 in positions:
+                        better.buffer[p2] = p1 == p2
+                    for sub_grid in fn(better, i + 1):
+                        yield sub_grid
+
+        return fn(Grid(self.w + 1, self.h + 1, Cell.unknown), Key(0, 0))
 
 
 def main():
