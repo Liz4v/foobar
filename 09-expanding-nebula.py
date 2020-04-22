@@ -189,7 +189,6 @@ class Grid(object):
             :type parent: Grid
             :rtype collections.Iterable[Grid] """
         try:
-            parent.enforce_consistency_starting_at(self, key)
             while key and self.parent_grid_recursion_continues_linearly(key, parent):
                 key = key.forward(self)
         except Paradox:
@@ -202,6 +201,10 @@ class Grid(object):
             if parent[parent_key] == Cell.unknown:
                 forked_parent = parent.clone()
                 forked_parent[parent_key] = Cell.gas
+                try:
+                    parent.enforce_consistency_starting_at(parent_key, self)
+                except Paradox:
+                    continue
                 for sub_grid in self.recursively_generate_partial_parent_grids(key, forked_parent):
                     yield sub_grid
 
@@ -253,10 +256,10 @@ class Grid(object):
         else:
             raise ValueError("Invalid child grid cell:", child_target)
 
-    def enforce_consistency_starting_at(self, child_grid, child_key):
-        """ :type child_grid: Grid
-            :type child_key: Key """
-        queue = collections.deque([child_key])
+    def enforce_consistency_starting_at(self, key, child_grid):
+        """ :type key: Key
+            :type child_grid: Grid """
+        queue = collections.deque(key.children(child_grid))
         while queue:
             child_key = queue.popleft()
             set_unknowns_to = self.what_can_we_fill_unknowns_for_target(child_key, child_grid[child_key])
