@@ -52,6 +52,10 @@ import copy
 import enum
 
 
+class Paradox(ValueError):
+    pass
+
+
 class Cell(enum.Enum):
     space = "."
     unknown = "x"
@@ -59,12 +63,14 @@ class Cell(enum.Enum):
 
     @classmethod
     def make(cls, value):
-        return value if isinstance(value, Cell) else cls.gas if value else cls.space
+        return value if isinstance(value, Cell) \
+            else Cell(value) if isinstance(value, str) \
+            else cls.gas if value else cls.space
 
 
 def solution(g):
     grid = Grid(len(g[0]), len(g), g)
-    for grid in grid.generate_partial_parent_grids():
+    for grid in grid.iterate_until_collapse():
         grid.print_lines()
     return len(g)
 
@@ -79,11 +85,8 @@ class Key(collections.namedtuple("Key", ("x", "y"))):
         return key
 
     def parents(self):
-        yield self
-        yield self.right
         down = self.down
-        yield down
-        yield down.right
+        return [self, self.right, down, down.right]
 
     @property
     def up(self):
@@ -101,17 +104,17 @@ class Key(collections.namedtuple("Key", ("x", "y"))):
     def left(self):
         return Key(self.x - 1, self.y)
 
-    def children(self, grid):
+    def children(self, child_grid):
         if self.y > 0:
             up = self.up
             if self.x > 0:
                 yield up.left
-            if self.x < grid.w:
+            if self.x < child_grid.w:
                 yield up
-        if self.y > grid.h:
+        if self.y < child_grid.h:
             if self.x > 0:
                 yield self.left
-            if self.x < grid.w:
+            if self.x < child_grid.w:
                 yield self
 
     def forward(self, grid):
@@ -156,7 +159,7 @@ class Grid(object):
         w, h = self.w - 1, self.h - 1
         new = Grid(w, h, [
             [
-                sum(bool(self[parent_key]) for parent_key in Key(x, y).parents()) == 1
+                sum(self[parent_key] == Cell.gas for parent_key in Key(x, y).parents()) == 1
                 for x in range(w)
             ]
             for y in range(h)
@@ -172,48 +175,115 @@ class Grid(object):
     def generate_partial_parent_grids(self):
         """ Partial parent grids are grids that have the correct values that yield the "True" cells,
             but not necessarily for the "False" cells just yet. """
-        coords_with_true = [(x, y) for y in range(self.h) for x in range(self.w) if self[x, y]]
+        blank = Grid(self.w + 1, self.h + 1, Cell.unknown)
+        return self.recursively_generate_partial_parent_grids(Key(0, 0), blank)
 
-        def fn(grid, key):  # recursive function to fill parent grids
-            """ :type grid: Grid
-                :type key: Key
-                :rtype collections.Iterable[Grid] """
-            if not key:
-                yield grid
+    def recursively_generate_partial_parent_grids(self, key, parent):
+        """ :type key: Key
+            :type parent: Grid
+            :rtype collections.Iterable[Grid] """
+        try:
+            while key and self.parent_grid_recursion_continues_linearly(key, parent):
+                key = key.forward(self)
+        except Paradox:
+            return
+        if not key:
+            yield parent
+            return  # this is the base of the recursion
 
-            positions = grid.pos4(*coords_with_true[i])
-            if any(grid.buffer[p] is True for p in positions):
-                for p in positions:
-                    if grid.buffer[p] is Cell.unknown:
-                        grid.buffer[p] = False
-                for sub_grid in fn(grid, i + 1):
+        parent_keys = key.parents()
+
+        positions = grid.pos4(*coords_with_true[i])
+        if any(grid.buffer[p] is True for p in positions):
+            for p in positions:
+                if grid.buffer[p] is Cell.unknown:
+                    grid.buffer[p] = False
+            for sub_grid in fn(grid, i + 1):
+                yield sub_grid
+
+        for p1 in positions:
+            if grid.buffer[p1] is Cell.unknown:
+                better = copy.deepcopy(grid)
+                for p2 in positions:
+                    better.buffer[p2] = p1 == p2
+                for sub_grid in fn(better, i + 1):
                     yield sub_grid
 
-            for p1 in positions:
-                if grid.buffer[p1] is Cell.unknown:
-                    better = copy.deepcopy(grid)
-                    for p2 in positions:
-                        better.buffer[p2] = p1 == p2
-                    for sub_grid in fn(better, i + 1):
-                        yield sub_grid
+    def parent_grid_recursion_continues_linearly(self, key, parent):
+        """ :type key: Key
+            :type parent: Grid """
+        set_unknowns_to = parent.can_unknowns_be_filled_for_target(key, self[key])
 
-        return fn(Grid(self.w + 1, self.h + 1, Cell.unknown), Key(0, 0))
+        if set_unknowns_to == Cell.unknown and self[key] == Cell.gas:
+            return False  # parent grid recursion must fork at this point
+
+        if set_unknowns_to in (Cell.gas, Cell.space):
+            for parent_key in key.parents():
+                if parent[parent_key] == Cell.unknown:
+                    parent.set_and_cascade(parent_key, set_unknowns_to, self)
+        return True
+
+    def can_unknowns_be_filled_for_target(self, child_key, child_target):
+        spaces, unknowns, gases = (sum(self[k] == c for k in child_key.parents())
+                                   for c in (Cell.space, Cell.unknown, Cell.gas))
+        if child_target == Cell.gas:
+            # parent must have exactly one gas
+            if gases > 1:
+                raise Paradox()
+            elif unknowns == 0:
+                return None  # nothing to do
+            elif gases == 1:
+                return Cell.space
+            elif unknowns == 1:
+                return Cell.gas
+            else:
+                return Cell.unknown  # inconclusive
+        elif child_target == Cell.space:
+            # parent must have either 0 or >=2 gas
+            if unknowns == 0:
+                if gases == 1:
+                    raise Paradox()
+                else:
+                    return None  # nothing to do
+            elif unknowns > 1:
+                return Cell.unknown  # inconclusive
+            elif gases == 1:
+                return Cell.gas
+            elif gases == 0:
+                return Cell.space
+            else:
+                return True
+        else:
+            raise ValueError("Invalid child grid cell:", child_target)
+
+    def set_and_cascade(self, key, value, child_grid):
+        """ :type key: Key
+            :type value: Cell or str
+            :type child_grid: Grid """
+        self[key] = value
+        queue = collections.deque(key.children(child_grid))
+        while queue:
+            child_key = queue.popleft()
 
 
 def main():
     test_cases = (
-        ([[True, True, False, True, False, True, False, True, True, False],
-          [True, True, False, False, False, False, True, True, True, False],
-          [True, True, False, False, False, False, False, False, False, True],
-          [False, True, False, False, False, False, True, True, False, False]], 11567),
-        ([[True, False, True],
-          [False, True, False],
-          [True, False, True]], 4),
-        ([[True, False, True, False, False, True, True, True],
-          [True, False, True, False, False, False, True, False],
-          [True, True, True, False, False, False, True, False],
-          [True, False, True, False, False, False, True, False],
-          [True, False, True, False, False, True, True, True]], 254),
+
+        ("""OO.O.O.OO.
+            OO....OOO.
+            OO.......O
+            .O....OO..""".split(), 11567),
+
+        ("""O.O
+            .O.
+            O.O""".split(), 4),
+
+        ("""O.O..OOO
+            O.O...O.
+            OOO...O.
+            O.O...O.
+            O.O..OOO""".split(), 254),
+
     )
     passed = 0
     for grid, expected in test_cases:
