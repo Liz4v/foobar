@@ -70,7 +70,8 @@ class Cell(enum.Enum):
 
 def solution(g):
     grid = Grid(len(g[0]), len(g), g)
-    for grid in grid.iterate_until_collapse():
+    grid.print_lines()
+    for grid in grid.generate_partial_parent_grids():
         grid.print_lines()
     return len(g)
 
@@ -188,6 +189,7 @@ class Grid(object):
             :type parent: Grid
             :rtype collections.Iterable[Grid] """
         try:
+            parent.enforce_consistency_starting_at(self, key)
             while key and self.parent_grid_recursion_continues_linearly(key, parent):
                 key = key.forward(self)
         except Paradox:
@@ -200,7 +202,6 @@ class Grid(object):
             if parent[parent_key] == Cell.unknown:
                 forked_parent = parent.clone()
                 forked_parent[parent_key] = Cell.gas
-                forked_parent.enforce_consistency_starting_at(self, key)
                 for sub_grid in self.recursively_generate_partial_parent_grids(key, forked_parent):
                     yield sub_grid
 
@@ -269,20 +270,20 @@ class Grid(object):
 def main():
     test_cases = (
 
-        ("""OO.O.O.OO.
-            OO....OOO.
-            OO.......O
-            .O....OO..""".split(), 11567),
+        # ("""OO.O.O.OO.
+        #     OO....OOO.
+        #     OO.......O
+        #     .O....OO..""".split(), 11567),
 
         ("""O.O
             .O.
             O.O""".split(), 4),
 
-        ("""O.O..OOO
-            O.O...O.
-            OOO...O.
-            O.O...O.
-            O.O..OOO""".split(), 254),
+        # ("""O.O..OOO
+        #     O.O...O.
+        #     OOO...O.
+        #     O.O...O.
+        #     O.O..OOO""".split(), 254),
 
     )
     passed = 0
