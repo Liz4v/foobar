@@ -148,6 +148,11 @@ class Grid(object):
     def __repr__(self):
         return "<Grid %dx%d>" % (self.w, self.h)
 
+    def clone(self):
+        new = copy.copy(self)
+        new.g = [[cell for cell in row] for row in self.g]
+        return new
+
     def print_lines(self):
         print repr(self)
         for line in self.g:
@@ -191,39 +196,30 @@ class Grid(object):
             yield parent
             return  # this is the base of the recursion
 
-        parent_keys = key.parents()
-
-        positions = grid.pos4(*coords_with_true[i])
-        if any(grid.buffer[p] is True for p in positions):
-            for p in positions:
-                if grid.buffer[p] is Cell.unknown:
-                    grid.buffer[p] = False
-            for sub_grid in fn(grid, i + 1):
-                yield sub_grid
-
-        for p1 in positions:
-            if grid.buffer[p1] is Cell.unknown:
-                better = copy.deepcopy(grid)
-                for p2 in positions:
-                    better.buffer[p2] = p1 == p2
-                for sub_grid in fn(better, i + 1):
+        for parent_key in key.parents():
+            if parent[parent_key] == Cell.unknown:
+                forked_parent = parent.clone()
+                forked_parent[parent_key] = Cell.gas
+                forked_parent.enforce_consistency_starting_at(self, key)
+                for sub_grid in self.recursively_generate_partial_parent_grids(key, forked_parent):
                     yield sub_grid
 
     def parent_grid_recursion_continues_linearly(self, key, parent):
         """ :type key: Key
             :type parent: Grid """
-        set_unknowns_to = parent.can_unknowns_be_filled_for_target(key, self[key])
+        if self[key] != Cell.gas:
+            return True
+        fill_target = parent.what_can_we_fill_unknowns_for_target(key, self[key])
+        return fill_target != Cell.unknown
 
-        if set_unknowns_to == Cell.unknown and self[key] == Cell.gas:
-            return False  # parent grid recursion must fork at this point
-
-        if set_unknowns_to in (Cell.gas, Cell.space):
-            for parent_key in key.parents():
-                if parent[parent_key] == Cell.unknown:
-                    parent.set_and_cascade(parent_key, set_unknowns_to, self)
-        return True
-
-    def can_unknowns_be_filled_for_target(self, child_key, child_target):
+    def what_can_we_fill_unknowns_for_target(self, child_key, child_target):
+        """ Just do some checks. The order must be
+            (1) check for a paradox for target
+            (2) check for the presence of any unknowns to be filled out  (return None if there isn't)
+            (3) follow the rules for target and return what we can deterministically set unknowns to
+            :type child_key: Key
+            :type child_target: Cell or str
+            :rtype: Cell """
         spaces, unknowns, gases = (sum(self[k] == c for k in child_key.parents())
                                    for c in (Cell.space, Cell.unknown, Cell.gas))
         if child_target == Cell.gas:
@@ -231,7 +227,7 @@ class Grid(object):
             if gases > 1:
                 raise Paradox()
             elif unknowns == 0:
-                return None  # nothing to do
+                return None
             elif gases == 1:
                 return Cell.space
             elif unknowns == 1:
@@ -244,26 +240,30 @@ class Grid(object):
                 if gases == 1:
                     raise Paradox()
                 else:
-                    return None  # nothing to do
-            elif unknowns > 1:
+                    return None
+            elif unknowns != 1:
                 return Cell.unknown  # inconclusive
             elif gases == 1:
                 return Cell.gas
             elif gases == 0:
                 return Cell.space
             else:
-                return True
+                return Cell.unknown  # inconclusive
         else:
             raise ValueError("Invalid child grid cell:", child_target)
 
-    def set_and_cascade(self, key, value, child_grid):
-        """ :type key: Key
-            :type value: Cell or str
-            :type child_grid: Grid """
-        self[key] = value
-        queue = collections.deque(key.children(child_grid))
+    def enforce_consistency_starting_at(self, child_grid, child_key):
+        """ :type child_grid: Grid
+            :type child_key: Key """
+        queue = collections.deque([child_key])
         while queue:
             child_key = queue.popleft()
+            set_unknowns_to = self.what_can_we_fill_unknowns_for_target(child_key, child_grid[child_key])
+            if set_unknowns_to in (Cell.gas, Cell.space):
+                for key in child_key.parents():
+                    if self[key] == Cell.unknown:
+                        self[key] = set_unknowns_to
+                        queue.extend(key.children(child_grid))
 
 
 def main():
