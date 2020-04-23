@@ -48,32 +48,31 @@ The answer will always be less than one billion (10^9).
 """
 import collections
 import copy
+import itertools
 
-import enum
+SPACE = "."
+UNKNOWN = "x"
+GAS = "O"
 
 
 class Paradox(ValueError):
     pass
 
 
-class Cell(enum.Enum):
-    space = "."
-    unknown = "x"
-    gas = "O"
-
-    @classmethod
-    def make(cls, value):
-        return value if isinstance(value, Cell) \
-            else Cell(value) if isinstance(value, str) \
-            else cls.gas if value else cls.space
-
-
 def solution(g):
+    print
+    print
+    print "============================================================================================================"
     grid = Grid(len(g[0]), len(g), g)
     grid.print_lines()
-    for grid in grid.generate_partial_parent_grids():
-        grid.print_lines()
-    return len(g)
+    # for descendent in grid.iterate_until_collapse():
+    #     descendent.print_lines()
+    print "------------------------------------------------------------------------------------------------------------"
+    total = 0
+    for partial_parent in grid.generate_partial_parent_grids():
+        # partial_parent.print_lines()
+        total += 1
+    return total
 
 
 class Key(collections.namedtuple("Key", ("x", "y"))):
@@ -132,14 +131,20 @@ class Grid(object):
     def __init__(self, width, height, contents):
         self.w = width
         self.h = height
-        traverse = isinstance(contents, list)
-        self.g = [[Cell.make(contents[y][x] if traverse else contents) for x in range(width)] for y in range(height)]
+        if isinstance(contents, str):
+            contents = itertools.repeat([contents for _ in range(width)], height)
+        dict_get = {True: GAS, False: SPACE}.get
+        self.g = [[dict_get(cell, cell) for cell in row] for row in contents]
 
     def __setitem__(self, key, value):
+        """ :type key: Key
+            :type value: str """
         key = Key.validate(key, self.w, self.h)
         self.g[key.y][key.x] = value
 
     def __getitem__(self, key):
+        """ :type key: Key
+            :rtype: str"""
         key = Key.validate(key, self.w, self.h)
         return self.g[key.y][key.x]
 
@@ -157,7 +162,7 @@ class Grid(object):
     def print_lines(self):
         print repr(self)
         for line in self.g:
-            print "".join(cell.value for cell in line)
+            print "".join(line)
 
     def to_next_grid(self):
         if self.h < 2 or self.w < 2:
@@ -165,7 +170,7 @@ class Grid(object):
         w, h = self.w - 1, self.h - 1
         new = Grid(w, h, [
             [
-                sum(self[parent_key] == Cell.gas for parent_key in Key(x, y).parents()) == 1
+                sum(self[parent_key] == GAS for parent_key in Key(x, y).parents()) == 1
                 for x in range(w)
             ]
             for y in range(h)
@@ -181,26 +186,23 @@ class Grid(object):
     def generate_partial_parent_grids(self):
         """ Partial parent grids are grids that have the correct values that yield the "True" cells,
             but not necessarily for the "False" cells just yet. """
-        blank = Grid(self.w + 1, self.h + 1, Cell.unknown)
+        blank = Grid(self.w + 1, self.h + 1, UNKNOWN)
         return self.recursively_generate_partial_parent_grids(Key(0, 0), blank)
 
     def recursively_generate_partial_parent_grids(self, key, parent):
         """ :type key: Key
             :type parent: Grid
             :rtype collections.Iterable[Grid] """
-        try:
-            while key and self.parent_grid_recursion_continues_linearly(key, parent):
-                key = key.forward(self)
-        except Paradox:
-            return
+        while key and self.parent_grid_recursion_continues_linearly(key, parent):
+            key = key.forward(self)
         if not key:
             yield parent
             return  # this is the base of the recursion
 
         for parent_key in key.parents():
-            if parent[parent_key] == Cell.unknown:
+            if parent[parent_key] == UNKNOWN:
                 forked_parent = parent.clone()
-                forked_parent[parent_key] = Cell.gas
+                forked_parent[parent_key] = GAS
                 try:
                     forked_parent.enforce_consistency_starting_at(parent_key, self)
                 except Paradox:
@@ -211,10 +213,10 @@ class Grid(object):
     def parent_grid_recursion_continues_linearly(self, key, parent):
         """ :type key: Key
             :type parent: Grid """
-        if self[key] != Cell.gas:
+        if self[key] != GAS:
             return True
         fill_target = parent.what_can_we_fill_unknowns_for_target(key, self[key])
-        return fill_target != Cell.unknown
+        return fill_target != UNKNOWN
 
     def what_can_we_fill_unknowns_for_target(self, child_key, child_target):
         """ Just do some checks. The order must be
@@ -222,23 +224,23 @@ class Grid(object):
             (2) check for the presence of any unknowns to be filled out  (return None if there isn't)
             (3) follow the rules for target and return what we can deterministically set unknowns to
             :type child_key: Key
-            :type child_target: Cell or str
-            :rtype: Cell """
+            :type child_target: str
+            :rtype: str """
         spaces, unknowns, gases = (sum(self[k] == c for k in child_key.parents())
-                                   for c in (Cell.space, Cell.unknown, Cell.gas))
-        if child_target == Cell.gas:
+                                   for c in (SPACE, UNKNOWN, GAS))
+        if child_target == GAS:
             # parent must have exactly one gas
             if gases > 1:
                 raise Paradox()
             elif unknowns == 0:
                 return None
             elif gases == 1:
-                return Cell.space
+                return SPACE
             elif unknowns == 1:
-                return Cell.gas
+                return GAS
             else:
-                return Cell.unknown  # inconclusive
-        elif child_target == Cell.space:
+                return UNKNOWN  # inconclusive
+        elif child_target == SPACE:
             # parent must have either 0 or >=2 gas
             if unknowns == 0:
                 if gases == 1:
@@ -246,13 +248,13 @@ class Grid(object):
                 else:
                     return None
             elif unknowns != 1:
-                return Cell.unknown  # inconclusive
+                return UNKNOWN  # inconclusive
             elif gases == 1:
-                return Cell.gas
+                return GAS
             elif gases == 0:
-                return Cell.space
+                return SPACE
             else:
-                return Cell.unknown  # inconclusive
+                return UNKNOWN  # inconclusive
         else:
             raise ValueError("Invalid child grid cell:", child_target)
 
@@ -263,9 +265,9 @@ class Grid(object):
         while queue:
             child_key = queue.popleft()
             set_unknowns_to = self.what_can_we_fill_unknowns_for_target(child_key, child_grid[child_key])
-            if set_unknowns_to in (Cell.gas, Cell.space):
+            if set_unknowns_to in (GAS, SPACE):
                 for key in child_key.parents():
-                    if self[key] == Cell.unknown:
+                    if self[key] == UNKNOWN:
                         self[key] = set_unknowns_to
                         queue.extend(key.children(child_grid))
 
