@@ -48,31 +48,23 @@ The answer will always be less than one billion (10^9).
 """
 import collections
 import copy
+import functools
 import itertools
 
 SPACE = "."
 UNKNOWN = "x"
 GAS = "O"
-
-
-class Paradox(ValueError):
-    pass
+PARADOX = "#"
 
 
 def solution(g):
-    print
-    print
-    print "============================================================================================================"
     grid = Grid(len(g[0]), len(g), g)
-    grid.print_lines()
-    # for descendent in grid.iterate_until_collapse():
-    #     descendent.print_lines()
-    print "------------------------------------------------------------------------------------------------------------"
-    total = 0
+    seen = set()
     for partial_parent in grid.generate_partial_parent_grids():
-        # partial_parent.print_lines()
-        total += 1
-    return total
+        for parent in partial_parent.brute_force_generate_for_child(grid):
+            if parent.to_next_grid() == grid:
+                seen.add(parent.to_long())
+    return len(seen)
 
 
 class Key(collections.namedtuple("Key", ("x", "y"))):
@@ -135,6 +127,7 @@ class Grid(object):
             contents = itertools.repeat([contents for _ in range(width)], height)
         dict_get = {True: GAS, False: SPACE}.get
         self.g = [[dict_get(cell, cell) for cell in row] for row in contents]
+        self._l = None
 
     def __setitem__(self, key, value):
         """ :type key: Key
@@ -154,6 +147,15 @@ class Grid(object):
     def __repr__(self):
         return "<Grid %dx%d>" % (self.w, self.h)
 
+    def keys(self):
+        return (Key(x, y) for y in range(self.h) for x in range(self.w))
+
+    def values(self):
+        return itertools.chain.from_iterable(self.g)
+
+    def items(self):
+        return itertools.izip(self.keys(), self.values())
+
     def clone(self):
         new = copy.copy(self)
         new.g = [[cell for cell in row] for row in self.g]
@@ -170,7 +172,7 @@ class Grid(object):
         w, h = self.w - 1, self.h - 1
         new = Grid(w, h, [
             [
-                sum(self[parent_key] == GAS for parent_key in Key(x, y).parents()) == 1
+                sum(self[parent_key] is GAS for parent_key in Key(x, y).parents()) == 1
                 for x in range(w)
             ]
             for y in range(h)
@@ -203,17 +205,14 @@ class Grid(object):
             if parent[parent_key] == UNKNOWN:
                 forked_parent = parent.clone()
                 forked_parent[parent_key] = GAS
-                try:
-                    forked_parent.enforce_consistency_starting_at(parent_key, self)
-                except Paradox:
-                    continue
-                for sub_grid in self.recursively_generate_partial_parent_grids(key, forked_parent):
-                    yield sub_grid
+                if forked_parent.enforce_consistency_starting_at(parent_key, self):
+                    for sub_grid in self.recursively_generate_partial_parent_grids(key, forked_parent):
+                        yield sub_grid
 
     def parent_grid_recursion_continues_linearly(self, key, parent):
         """ :type key: Key
             :type parent: Grid """
-        if self[key] != GAS:
+        if self[key] is not GAS:
             return True
         fill_target = parent.what_can_we_fill_unknowns_for_target(key, self[key])
         return fill_target != UNKNOWN
@@ -228,10 +227,10 @@ class Grid(object):
             :rtype: str """
         spaces, unknowns, gases = (sum(self[k] == c for k in child_key.parents())
                                    for c in (SPACE, UNKNOWN, GAS))
-        if child_target == GAS:
+        if child_target is GAS:
             # parent must have exactly one gas
             if gases > 1:
-                raise Paradox()
+                return PARADOX
             elif unknowns == 0:
                 return None
             elif gases == 1:
@@ -240,13 +239,10 @@ class Grid(object):
                 return GAS
             else:
                 return UNKNOWN  # inconclusive
-        elif child_target == SPACE:
+        elif child_target is SPACE:
             # parent must have either 0 or >=2 gas
             if unknowns == 0:
-                if gases == 1:
-                    raise Paradox()
-                else:
-                    return None
+                return PARADOX if gases == 1 else None
             elif unknowns != 1:
                 return UNKNOWN  # inconclusive
             elif gases == 1:
@@ -265,11 +261,41 @@ class Grid(object):
         while queue:
             child_key = queue.popleft()
             set_unknowns_to = self.what_can_we_fill_unknowns_for_target(child_key, child_grid[child_key])
-            if set_unknowns_to in (GAS, SPACE):
+            if set_unknowns_to is PARADOX:
+                return False  # inconsistent
+            if set_unknowns_to is GAS or set_unknowns_to is SPACE:
                 for key in child_key.parents():
                     if self[key] == UNKNOWN:
                         self[key] = set_unknowns_to
                         queue.extend(key.children(child_grid))
+        return True  # consistent (no paradox found)
+
+    def brute_force_generate_for_child(self, child_grid):
+        """ :type child_grid: Grid
+            :rtype: collections.Iterable[Grid] """
+        key = next((k for k, cell in self.items() if cell == UNKNOWN), None)
+        if not key:
+            yield self
+            return  # recursion base
+
+        for value in (GAS, SPACE):
+            new = self.clone()
+            new[key] = value
+            if new.enforce_consistency_starting_at(key, child_grid):
+                for result in new.brute_force_generate_for_child(child_grid):
+                    yield result
+
+    def to_long(self):
+        """ Returns a large integer representing the cells in gas state. """
+        if self._l is None:
+            self._l = functools.reduce(long.__or__, (1L << i for i, value in enumerate(self.values()) if value is GAS))
+        return self._l
+
+    def __hash__(self):
+        return hash((self.w, self.h, self.to_long()))
+
+    def __eq__(self, other):
+        return self.w == other.w and self.h == other.h and self.to_long() == other.to_long()
 
 
 def main():
