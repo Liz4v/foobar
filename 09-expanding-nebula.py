@@ -202,7 +202,7 @@ class Grid(object):
                 forked_parent = parent.clone()
                 forked_parent[parent_key] = Cell.gas
                 try:
-                    parent.enforce_consistency_starting_at(parent_key, self)
+                    forked_parent.enforce_consistency_starting_at(parent_key, self)
                 except Paradox:
                     continue
                 for sub_grid in self.recursively_generate_partial_parent_grids(key, forked_parent):
