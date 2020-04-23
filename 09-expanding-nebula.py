@@ -46,24 +46,26 @@ possible previous states were p (given above) as well as its horizontal and vert
 The width of the grid will be between 3 and 50 inclusive, and the height of the grid will be between 3 and 9 inclusive.
 The answer will always be less than one billion (10^9).
 """
+from __future__ import print_function
 import collections
 import copy
-import functools
 import itertools
 
 SPACE = "."
 UNKNOWN = "x"
 GAS = "O"
-PARADOX = "#"
+
+
+class Paradox(ValueError):
+    pass
 
 
 def solution(g):
     grid = Grid(len(g[0]), len(g), g)
     seen = set()
     for partial_parent in grid.generate_partial_parent_grids():
-        for parent in partial_parent.brute_force_generate_for_child(grid):
-            if parent.to_next_grid() == grid:
-                seen.add(parent.to_long())
+        for parent in partial_parent.clone().brute_force_generate_for_child(grid):
+            seen.add(parent.to_long())
     return len(seen)
 
 
@@ -162,21 +164,22 @@ class Grid(object):
         return new
 
     def print_lines(self):
-        print repr(self)
+        print(repr(self))
         for line in self.g:
-            print "".join(line)
+            print("".join(line))
 
     def to_next_grid(self):
         if self.h < 2 or self.w < 2:
             return None  # too small!
         w, h = self.w - 1, self.h - 1
-        new = Grid(w, h, [
+        new = Grid(
+            w,
+            h,
             [
-                sum(self[parent_key] is GAS for parent_key in Key(x, y).parents()) == 1
-                for x in range(w)
-            ]
-            for y in range(h)
-        ])
+                [sum(self[parent_key] is GAS for parent_key in Key(x, y).parents()) == 1 for x in range(w)]
+                for y in range(h)
+            ],
+        )
         return new
 
     def iterate_until_collapse(self):
@@ -195,19 +198,25 @@ class Grid(object):
         """ :type key: Key
             :type parent: Grid
             :rtype collections.Iterable[Grid] """
-        while key and self.parent_grid_recursion_continues_linearly(key, parent):
-            key = key.forward(self)
+        try:
+            while key and self.parent_grid_recursion_continues_linearly(key, parent):
+                key = key.forward(self)
+        except Paradox:
+            return
         if not key:
             yield parent
             return  # this is the base of the recursion
 
         for parent_key in key.parents():
             if parent[parent_key] == UNKNOWN:
-                forked_parent = parent.clone()
-                forked_parent[parent_key] = GAS
-                if forked_parent.enforce_consistency_starting_at(parent_key, self):
-                    for sub_grid in self.recursively_generate_partial_parent_grids(key, forked_parent):
-                        yield sub_grid
+                new = parent.clone()
+                new[parent_key] = GAS
+                try:
+                    new.enforce_consistency_starting_at(parent_key, self)
+                except Paradox:
+                    continue
+                for sub_grid in self.recursively_generate_partial_parent_grids(key, new):
+                    yield sub_grid
 
     def parent_grid_recursion_continues_linearly(self, key, parent):
         """ :type key: Key
@@ -225,14 +234,15 @@ class Grid(object):
             :type child_key: Key
             :type child_target: str
             :rtype: str """
-        spaces, unknowns, gases = (sum(self[k] == c for k in child_key.parents())
-                                   for c in (SPACE, UNKNOWN, GAS))
+        spaces, unknowns, gases = (sum(self[k] == c for k in child_key.parents()) for c in (SPACE, UNKNOWN, GAS))
         if child_target is GAS:
             # parent must have exactly one gas
-            if gases > 1:
-                return PARADOX
-            elif unknowns == 0:
+            if unknowns == 0:
+                if gases != 1:
+                    raise Paradox()
                 return None
+            elif gases > 1:
+                raise Paradox
             elif gases == 1:
                 return SPACE
             elif unknowns == 1:
@@ -242,7 +252,9 @@ class Grid(object):
         elif child_target is SPACE:
             # parent must have either 0 or >=2 gas
             if unknowns == 0:
-                return PARADOX if gases == 1 else None
+                if gases == 1:
+                    raise Paradox()
+                return None
             elif unknowns != 1:
                 return UNKNOWN  # inconclusive
             elif gases == 1:
@@ -261,14 +273,11 @@ class Grid(object):
         while queue:
             child_key = queue.popleft()
             set_unknowns_to = self.what_can_we_fill_unknowns_for_target(child_key, child_grid[child_key])
-            if set_unknowns_to is PARADOX:
-                return False  # inconsistent
             if set_unknowns_to is GAS or set_unknowns_to is SPACE:
                 for key in child_key.parents():
                     if self[key] == UNKNOWN:
                         self[key] = set_unknowns_to
                         queue.extend(key.children(child_grid))
-        return True  # consistent (no paradox found)
 
     def brute_force_generate_for_child(self, child_grid):
         """ :type child_grid: Grid
@@ -281,14 +290,17 @@ class Grid(object):
         for value in (GAS, SPACE):
             new = self.clone()
             new[key] = value
-            if new.enforce_consistency_starting_at(key, child_grid):
-                for result in new.brute_force_generate_for_child(child_grid):
-                    yield result
+            try:
+                new.enforce_consistency_starting_at(key, child_grid)
+            except Paradox:
+                continue
+            for result in new.brute_force_generate_for_child(child_grid):
+                yield result
 
     def to_long(self):
         """ Returns a large integer representing the cells in gas state. """
         if self._l is None:
-            self._l = functools.reduce(long.__or__, (1L << i for i, value in enumerate(self.values()) if value is GAS))
+            self._l = sum(1 << i for i, value in enumerate(self.values()) if value is GAS)
         return self._l
 
     def __hash__(self):
@@ -300,22 +312,27 @@ class Grid(object):
 
 def main():
     test_cases = (
-
-        ("""OO.O.O.OO.
-            OO....OOO.
-            OO.......O
-            .O....OO..""".split(), 11567),
-
-        ("""O.O
-            .O.
-            O.O""".split(), 4),
-
-        ("""O.O..OOO
-            O.O...O.
-            OOO...O.
-            O.O...O.
-            O.O..OOO""".split(), 254),
-
+        (
+            """OO.O.O.OO.
+               OO....OOO.
+               OO.......O
+               .O....OO..""".split(),
+            11567,
+        ),
+        (
+            """O.O
+               .O.
+               O.O""".split(),
+            4,
+        ),
+        (
+            """O.O..OOO
+               O.O...O.
+               OOO...O.
+               O.O...O.
+               O.O..OOO""".split(),
+            254,
+        ),
     )
     passed = 0
     for grid, expected in test_cases:
@@ -323,9 +340,9 @@ def main():
         if actual == expected:
             passed += 1
         else:
-            print "expected", expected, "actual", actual
-    print passed, "passed"
+            print("expected", expected, "actual", actual)
+    print(passed, "passed")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
