@@ -273,20 +273,20 @@ class Grid(object):
 def main():
     test_cases = (
 
-        # ("""OO.O.O.OO.
-        #     OO....OOO.
-        #     OO.......O
-        #     .O....OO..""".split(), 11567),
+        ("""OO.O.O.OO.
+            OO....OOO.
+            OO.......O
+            .O....OO..""".split(), 11567),
 
         ("""O.O
             .O.
             O.O""".split(), 4),
 
-        # ("""O.O..OOO
-        #     O.O...O.
-        #     OOO...O.
-        #     O.O...O.
-        #     O.O..OOO""".split(), 254),
+        ("""O.O..OOO
+            O.O...O.
+            OOO...O.
+            O.O...O.
+            O.O..OOO""".split(), 254),
 
     )
     passed = 0
