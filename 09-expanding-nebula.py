@@ -47,6 +47,7 @@ The width of the grid will be between 3 and 50 inclusive, and the height of the 
 The answer will always be less than one billion (10^9).
 """
 from __future__ import print_function
+
 import collections
 import copy
 import itertools
@@ -62,11 +63,11 @@ class Paradox(ValueError):
 
 def solution(g):
     grid = Grid(len(g[0]), len(g), g)
-    seen = set()
-    for partial_parent in grid.generate_partial_parent_grids():
-        for parent in partial_parent.clone().brute_force_generate_for_child(grid):
-            seen.add(parent.to_long())
-    return len(seen)
+    return sum(
+        1
+        for partial_parent in grid.generate_partial_parent_grids()
+        for _ in partial_parent.clone().brute_force_generate_for_child(grid)
+    )
 
 
 class Key(collections.namedtuple("Key", ("x", "y"))):
@@ -129,7 +130,7 @@ class Grid(object):
             contents = itertools.repeat([contents for _ in range(width)], height)
         dict_get = {True: GAS, False: SPACE}.get
         self.g = [[dict_get(cell, cell) for cell in row] for row in contents]
-        self._l = None
+        self._ternary = None
 
     def __setitem__(self, key, value):
         """ :type key: Key
@@ -161,6 +162,7 @@ class Grid(object):
     def clone(self):
         new = copy.copy(self)
         new.g = [[cell for cell in row] for row in self.g]
+        new._ternary = None
         return new
 
     def print_lines(self):
@@ -208,7 +210,7 @@ class Grid(object):
             return  # this is the base of the recursion
 
         for parent_key in key.parents():
-            if parent[parent_key] == UNKNOWN:
+            if parent[parent_key] is UNKNOWN:
                 new = parent.clone()
                 new[parent_key] = GAS
                 try:
@@ -221,20 +223,20 @@ class Grid(object):
     def parent_grid_recursion_continues_linearly(self, key, parent):
         """ :type key: Key
             :type parent: Grid """
+        fill_target = parent.what_can_we_fill_unknowns_for_target(key, self[key])
         if self[key] is not GAS:
             return True
-        fill_target = parent.what_can_we_fill_unknowns_for_target(key, self[key])
-        return fill_target != UNKNOWN
+        return fill_target is not UNKNOWN
 
     def what_can_we_fill_unknowns_for_target(self, child_key, child_target):
         """ Just do some checks. The order must be
-            (1) check for a paradox for target
+            (1) check for a paradox (impossible to reach target)
             (2) check for the presence of any unknowns to be filled out  (return None if there isn't)
             (3) follow the rules for target and return what we can deterministically set unknowns to
             :type child_key: Key
             :type child_target: str
             :rtype: str """
-        spaces, unknowns, gases = (sum(self[k] == c for k in child_key.parents()) for c in (SPACE, UNKNOWN, GAS))
+        spaces, unknowns, gases = (sum(self[k] is c for k in child_key.parents()) for c in (SPACE, UNKNOWN, GAS))
         if child_target is GAS:
             # parent must have exactly one gas
             if unknowns == 0:
@@ -242,7 +244,7 @@ class Grid(object):
                     raise Paradox()
                 return None
             elif gases > 1:
-                raise Paradox
+                raise Paradox()
             elif gases == 1:
                 return SPACE
             elif unknowns == 1:
@@ -275,39 +277,50 @@ class Grid(object):
             set_unknowns_to = self.what_can_we_fill_unknowns_for_target(child_key, child_grid[child_key])
             if set_unknowns_to is GAS or set_unknowns_to is SPACE:
                 for key in child_key.parents():
-                    if self[key] == UNKNOWN:
+                    if self[key] is UNKNOWN:
                         self[key] = set_unknowns_to
                         queue.extend(key.children(child_grid))
 
-    def brute_force_generate_for_child(self, child_grid):
+    def brute_force_generate_for_child(self, child_grid, seen=None):
         """ :type child_grid: Grid
+            :type seen: set
             :rtype: collections.Iterable[Grid] """
-        key = next((k for k, cell in self.items() if cell == UNKNOWN), None)
+        key = next((k for k, cell in self.items() if cell is UNKNOWN), None)
         if not key:
             yield self
             return  # recursion base
 
-        for value in (GAS, SPACE):
+        if seen is None:
+            seen = set()
+        for value in (SPACE, GAS):
             new = self.clone()
             new[key] = value
             try:
                 new.enforce_consistency_starting_at(key, child_grid)
             except Paradox:
                 continue
-            for result in new.brute_force_generate_for_child(child_grid):
+            if new.ternary in seen:
+                continue
+            seen.add(new.ternary)
+            for result in new.brute_force_generate_for_child(child_grid, seen):
                 yield result
 
-    def to_long(self):
-        """ Returns a large integer representing the cells in gas state. """
-        if self._l is None:
-            self._l = sum(1 << i for i, value in enumerate(self.values()) if value is GAS)
-        return self._l
+    @property
+    def ternary(self):
+        """ A large ternary integer representing the grid. """
+        if self._ternary is None:
+            trits = (0 if v is SPACE else 1 if v is GAS else 2 for v in self.values())
+            self._ternary = long(sum(t * 3 ** i for i, t in enumerate(trits) if t))
+        return self._ternary
 
     def __hash__(self):
-        return hash((self.w, self.h, self.to_long()))
+        return hash((self.w, self.h, self.ternary))
 
     def __eq__(self, other):
-        return self.w == other.w and self.h == other.h and self.to_long() == other.to_long()
+        return isinstance(other, Grid) and self.w == other.w and self.h == other.h and self.ternary == other.ternary
+
+    def __ne__(self, other):
+        return not self.__eq__(other)
 
 
 def main():
@@ -333,6 +346,12 @@ def main():
                O.O..OOO""".split(),
             254,
         ),
+        (("O",), 4),
+        ((".",), 12),
+        (("OO",), 6),
+        (("..",), 38),
+        (("O.",), 10),
+        ("OO OO".split(), 8),
     )
     passed = 0
     for grid, expected in test_cases:
