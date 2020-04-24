@@ -50,6 +50,7 @@ from __future__ import print_function
 
 import collections
 import copy
+import functools
 import itertools
 
 SPACE = "."
@@ -62,12 +63,7 @@ class Paradox(ValueError):
 
 
 def solution(g):
-    grid = Grid(len(g[0]), len(g), g)
-    return sum(
-        1
-        for partial_parent in grid.generate_partial_parent_grids()
-        for _ in partial_parent.clone().brute_force_generate_for_child(grid)
-    )
+    return Grid(len(g[0]), len(g), g).solve()
 
 
 class Key(collections.namedtuple("Key", ("x", "y"))):
@@ -126,8 +122,6 @@ class Grid(object):
     def __init__(self, width, height, contents):
         self.w = width
         self.h = height
-        if isinstance(contents, str):
-            contents = itertools.repeat([contents for _ in range(width)], height)
         dict_get = {True: GAS, False: SPACE}.get
         self.g = [[dict_get(cell, cell) for cell in row] for row in contents]
         self._ternary = None
@@ -159,6 +153,23 @@ class Grid(object):
     def items(self):
         return itertools.izip(self.keys(), self.values())
 
+    @property
+    def ternary(self):
+        """ A large ternary integer representing the grid. """
+        if self._ternary is None:
+            trits = (0 if v is SPACE else 1 if v is GAS else 2 for v in self.values())
+            self._ternary = long(sum(t * 3 ** i for i, t in enumerate(trits) if t))
+        return self._ternary
+
+    def __hash__(self):
+        return hash((self.w, self.h, self.ternary))
+
+    def __eq__(self, other):
+        return isinstance(other, Grid) and self.w == other.w and self.h == other.h and self.ternary == other.ternary
+
+    def __ne__(self, other):
+        return not self.__eq__(other)
+
     def clone(self):
         new = copy.copy(self)
         new.g = [[cell for cell in row] for row in self.g]
@@ -170,31 +181,31 @@ class Grid(object):
         for line in self.g:
             print("".join(line))
 
-    def to_next_grid(self):
+    def to_child_grid(self):
         if self.h < 2 or self.w < 2:
             return None  # too small!
         w, h = self.w - 1, self.h - 1
-        new = Grid(
-            w,
-            h,
-            [
-                [sum(self[parent_key] is GAS for parent_key in Key(x, y).parents()) == 1 for x in range(w)]
-                for y in range(h)
-            ],
-        )
+        calculated_grid = [
+            [sum(self[parent_key] is GAS for parent_key in Key(x, y).parents()) == 1 for x in range(w)]
+            for y in range(h)
+        ]
+        new = Grid(w, h, calculated_grid)
         return new
 
     def iterate_until_collapse(self):
         grid = self
         while grid:
             yield grid
-            grid = grid.to_next_grid()
+            grid = grid.to_child_grid()
+
+    def to_blank_parent(self):
+        w, h = self.w + 1, self.h + 1
+        return Grid(w, h, [[UNKNOWN for _ in range(w)] for _ in range(h)])
 
     def generate_partial_parent_grids(self):
         """ Partial parent grids are grids that have the correct values that yield the "True" cells,
             but not necessarily for the "False" cells just yet. """
-        blank = Grid(self.w + 1, self.h + 1, UNKNOWN)
-        return self.recursively_generate_partial_parent_grids(Key(0, 0), blank)
+        return self.recursively_generate_partial_parent_grids(Key(0, 0), self.to_blank_parent())
 
     def recursively_generate_partial_parent_grids(self, key, parent):
         """ :type key: Key
@@ -271,24 +282,26 @@ class Grid(object):
     def enforce_consistency_starting_at(self, key, child_grid):
         """ :type key: Key
             :type child_grid: Grid """
-        queue = collections.deque(key.children(child_grid))
+        queue = set(key.children(child_grid))
         while queue:
-            child_key = queue.popleft()
+            child_key = queue.pop()
             set_unknowns_to = self.what_can_we_fill_unknowns_for_target(child_key, child_grid[child_key])
             if set_unknowns_to is GAS or set_unknowns_to is SPACE:
                 for key in child_key.parents():
                     if self[key] is UNKNOWN:
                         self[key] = set_unknowns_to
-                        queue.extend(key.children(child_grid))
+                        queue.update(key.children(child_grid))
 
-    def brute_force_generate_for_child(self, child_grid, seen=None):
+    def brute_force_generate_for_child(self, child_grid, key=Key(0, 0), seen=None):
         """ :type child_grid: Grid
+            :type key: Key
             :type seen: set
             :rtype: collections.Iterable[Grid] """
-        key = next((k for k, cell in self.items() if cell is UNKNOWN), None)
+        while key and self[key] is not UNKNOWN:
+            key = key.forward(self)
         if not key:
             yield self
-            return  # recursion base
+            return
 
         if seen is None:
             seen = set()
@@ -302,66 +315,91 @@ class Grid(object):
             if new.ternary in seen:
                 continue
             seen.add(new.ternary)
-            for result in new.brute_force_generate_for_child(child_grid, seen):
+            for result in new.brute_force_generate_for_child(child_grid, key, seen):
                 yield result
 
-    @property
-    def ternary(self):
-        """ A large ternary integer representing the grid. """
-        if self._ternary is None:
-            trits = (0 if v is SPACE else 1 if v is GAS else 2 for v in self.values())
-            self._ternary = long(sum(t * 3 ** i for i, t in enumerate(trits) if t))
-        return self._ternary
+    def solve(self):
+        return sum(
+            1
+            for partial_parent in self.generate_partial_parent_grids()
+            for _ in partial_parent.brute_force_generate_for_child(self)
+        )
 
-    def __hash__(self):
-        return hash((self.w, self.h, self.ternary))
+    @classmethod
+    def iterate_all_for_size(cls, width, height):
+        def all_rows(partial=()):
+            if len(partial) == width:
+                yield partial
+            else:
+                for full in itertools.chain(all_rows(partial + (SPACE,)), all_rows(partial + (GAS,))):
+                    yield full
 
-    def __eq__(self, other):
-        return isinstance(other, Grid) and self.w == other.w and self.h == other.h and self.ternary == other.ternary
+        def all_grids(partial=()):
+            if len(partial) == height:
+                yield partial
+            else:
+                for row in all_rows():
+                    for full in all_grids(partial + (row,)):
+                        yield full
 
-    def __ne__(self, other):
-        return not self.__eq__(other)
+        for contents in all_grids():
+            yield cls(width, height, contents)
 
 
-def main():
+def preset_test_cases():
     test_cases = (
-        (
-            """OO.O.O.OO.
-               OO....OOO.
-               OO.......O
-               .O....OO..""".split(),
-            11567,
-        ),
-        (
-            """O.O
-               .O.
-               O.O""".split(),
-            4,
-        ),
-        (
-            """O.O..OOO
-               O.O...O.
-               OOO...O.
-               O.O...O.
-               O.O..OOO""".split(),
-            254,
-        ),
-        (("O",), 4),
-        ((".",), 12),
-        (("OO",), 6),
-        (("..",), 38),
-        (("O.",), 10),
-        ("OO OO".split(), 8),
+        """OO.O.O.OO.
+           OO....OOO.
+           OO.......O
+           .O....OO..                                         11567""",
+        """O.O
+           .O.
+           O.O                                                    4""",
+        """O.O..OOO
+           O.O...O.
+           OOO...O.
+           O.O...O.
+           O.O..OOO                                             254""",
+        "  O                                                      4",
+        "  .                                                     12",
+        "  OO                                                     6",
+        "  ..                                                    38",
+        "  O.                                                    10",
+        "  .O                                                    10",
+        """OO
+           OO                                                     8""",
+        """OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO
+           O.OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO
+           OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO     4""",
     )
     passed = 0
-    for grid, expected in test_cases:
-        actual = solution(grid)
+    for string in test_cases:
+        grid_list = string.split()
+        try:
+            expected = int(grid_list.pop())
+        except ValueError:
+            continue
+        actual = solution(grid_list)
         if actual == expected:
             passed += 1
+        elif expected < 0:
+            print(actual, *grid_list)
         else:
             print("expected", expected, "actual", actual)
     print(passed, "passed")
 
 
+def brute_force_all_cases():
+    sizes = sorted(((w, h) for w in range(3, 51) for h in range(3, 10)), key=functools.partial(reduce, int.__mul__))
+    for w, h in sizes:
+        print("Working with", w, "x", h)
+        for child in Grid.iterate_all_for_size(w, h):
+            result = child.solve()
+            brute = sum(1 for parent in Grid.iterate_all_for_size(w + 1, h + 1) if parent.to_child_grid() == child)
+            if result != brute:
+                child.print_lines()
+                return
+
+
 if __name__ == "__main__":
-    main()
+    brute_force_all_cases()
