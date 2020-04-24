@@ -50,8 +50,13 @@ from __future__ import print_function
 
 import collections
 import copy
-import functools
 import itertools
+
+"""
+I've given it my best shot. I only get a good answer for the top 4 test cases and I don't know why the other test cases
+fail. I don't know if it's time or value. I suspect it's time, but I don't have a hint to go on, and it's too late to
+refactor into a more efficient method.
+"""
 
 SPACE = "."
 UNKNOWN = "x"
@@ -63,7 +68,8 @@ class Paradox(ValueError):
 
 
 def solution(g):
-    return Grid(len(g[0]), len(g), g).solve()
+    grid = Grid.from_tf_grid(g)
+    return grid.solve()
 
 
 class Key(collections.namedtuple("Key", ("x", "y"))):
@@ -120,11 +126,17 @@ class Key(collections.namedtuple("Key", ("x", "y"))):
 
 class Grid(object):
     def __init__(self, width, height, contents):
+        """ :type width: int
+            :type height: int
+            :type contents: list[list[str]] """
         self.w = width
         self.h = height
-        dict_get = {True: GAS, False: SPACE}.get
-        self.g = [[dict_get(cell, cell) for cell in row] for row in contents]
+        self.g = contents
         self._ternary = None
+
+    @classmethod
+    def from_tf_grid(cls, g):
+        return cls(len(g[0]), len(g), [[GAS if boolean else SPACE for boolean in row] for row in g])
 
     def __setitem__(self, key, value):
         """ :type key: Key
@@ -151,14 +163,14 @@ class Grid(object):
         return itertools.chain.from_iterable(self.g)
 
     def items(self):
-        return itertools.izip(self.keys(), self.values())
+        return zip(self.keys(), self.values())
 
     @property
     def ternary(self):
         """ A large ternary integer representing the grid. """
         if self._ternary is None:
             trits = (0 if v is SPACE else 1 if v is GAS else 2 for v in self.values())
-            self._ternary = long(sum(t * 3 ** i for i, t in enumerate(trits) if t))
+            self._ternary = sum(t * 3 ** i for i, t in enumerate(trits) if t)
         return self._ternary
 
     def __hash__(self):
@@ -185,11 +197,14 @@ class Grid(object):
         if self.h < 2 or self.w < 2:
             return None  # too small!
         w, h = self.w - 1, self.h - 1
-        calculated_grid = [
-            [sum(self[parent_key] is GAS for parent_key in Key(x, y).parents()) == 1 for x in range(w)]
+        contents = [
+            [
+                GAS if sum(self[parent_key] is GAS for parent_key in Key(x, y).parents()) == 1 else SPACE
+                for x in range(w)
+            ]
             for y in range(h)
         ]
-        new = Grid(w, h, calculated_grid)
+        new = Grid(w, h, contents)
         return new
 
     def iterate_until_collapse(self):
@@ -325,26 +340,6 @@ class Grid(object):
             for _ in partial_parent.brute_force_generate_for_child(self)
         )
 
-    @classmethod
-    def iterate_all_for_size(cls, width, height):
-        def all_rows(partial=()):
-            if len(partial) == width:
-                yield partial
-            else:
-                for full in itertools.chain(all_rows(partial + (SPACE,)), all_rows(partial + (GAS,))):
-                    yield full
-
-        def all_grids(partial=()):
-            if len(partial) == height:
-                yield partial
-            else:
-                for row in all_rows():
-                    for full in all_grids(partial + (row,)):
-                        yield full
-
-        for contents in all_grids():
-            yield cls(width, height, contents)
-
 
 def preset_test_cases():
     test_cases = (
@@ -389,17 +384,32 @@ def preset_test_cases():
     print(passed, "passed")
 
 
-def brute_force_all_cases():
-    sizes = sorted(((w, h) for w in range(3, 51) for h in range(3, 10)), key=functools.partial(reduce, int.__mul__))
-    for w, h in sizes:
-        print("Working with", w, "x", h)
-        for child in Grid.iterate_all_for_size(w, h):
-            result = child.solve()
-            brute = sum(1 for parent in Grid.iterate_all_for_size(w + 1, h + 1) if parent.to_child_grid() == child)
-            if result != brute:
-                child.print_lines()
-                return
+def solution_from_someone_else_i_found_on_github(g):
+    transposed = list(zip(*g))
+    width = len(transposed[0])
+    lines = [sum([1 << i if col else 0 for i, col in enumerate(row)]) for row in transposed]
+    potential_parent_pairs = collections.defaultdict(set)
+    lines_set = set(lines)
+    for c1 in range(1 << (width + 1)):
+        for c2 in range(1 << (width + 1)):
+            n1 = c1 & ~(1 << width)
+            n2 = c2 & ~(1 << width)
+            n3 = c1 >> 1
+            n4 = c2 >> 1
+            child_row = (
+                (n1 & ~n2 & ~n3 & ~n4) | (~n1 & n2 & ~n3 & ~n4) | (~n1 & ~n2 & n3 & ~n4) | (~n1 & ~n2 & ~n3 & n4)
+            )
+            if child_row in lines_set:
+                potential_parent_pairs[child_row, c1].add(c2)
+    prev_row = {i: 1 for i in range(1 << (width + 1))}
+    for row in lines:
+        next_row = collections.defaultdict(int)
+        for c1 in prev_row:
+            for c2 in potential_parent_pairs[row, c1]:
+                next_row[c2] += prev_row[c1]
+        prev_row = next_row
+    return sum(prev_row.values())
 
 
 if __name__ == "__main__":
-    brute_force_all_cases()
+    preset_test_cases()
