@@ -41,56 +41,79 @@ Solution.solution('77') 4208
 Solution.solution('5') 19
 
 """
-from itertools import chain
+from __future__ import print_function
+
 from decimal import getcontext, Decimal, ROUND_FLOOR, ROUND_HALF_EVEN
 
-getcontext().prec = 110
-getcontext().rounding = ROUND_FLOOR
-
-s2 = Decimal(2).sqrt()
+# configure decimals
+context = getcontext()
+context.prec = 210
+sqrt2 = Decimal(2).sqrt()
 
 
 def solution(s):
-    """
-    First pass solution. Handles 443 of the first 500 cases. Sorta-okay, but clearly not the way.
-    Also it probably doesn't handle long numbers well.
+    """ While researching the floor function, I found this promising: https://en.wikipedia.org/wiki/Beatty_sequence """
+    natural = Decimal(s)
+    result = sum_of_beatty_sequence_sqrt2(natural)
+    return str(long(result))
 
-    I feel that I still need to loop somewhere and truncate strategically in the way, but no idea other than that!
-    However this might be promising https://en.wikipedia.org/wiki/Beatty_sequence
-    oh my god this is it https://math.stackexchange.com/a/2053713/815431
+
+def sum_of_beatty_sequence_sqrt2(natural):
+    """ Direct transcription of https://math.stackexchange.com/a/2053713/815431 """
+    if not natural:
+        return 0
+    prime = ((sqrt2 - 1) * natural).to_integral(ROUND_FLOOR)
+    part = natural * prime + natural * (natural + 1) / 2 - prime * (prime + 1) / 2
+    return part - sum_of_beatty_sequence_sqrt2(prime)
+
+
+def asymptotic_solution(s):
     """
-    n = Decimal(s)
-    result = (s2 * (n + 1) - 1) * n / 2
-    return str(result.to_integral(rounding=ROUND_HALF_EVEN))
+    I built that formula on my own in Excel. Handles almost 90% of the first 500 cases. Tiny errors in large cases.
+    """
+    natural = Decimal(s)
+    result = (sqrt2 * (natural + 1) - 1) * natural / 2
+    return str(long(result.to_integral(ROUND_HALF_EVEN)))
+
+
+"""
+YAY IT PASSED :D
+"""
 
 
 def dumb_solution(s):
-    return sum(long((n + 1L) * s2) for n in iterlong(long(s)))
+    sequence = ((sqrt2 * n).to_integral(ROUND_FLOOR) for n in iterlong(long(s)))
+    return str(sum(sequence))
 
 
 def iterlong(limit):
-    n = 1
-    while n <= limit:
+    n = 0
+    while n < limit:
+        n += 1
         yield n
 
 
 def main():
-    test_cases = (("77", 4208), ("5", 19))
+    print(sqrt2)
+    test_cases = (
+        ("77", "4208"),
+        ("5", "19"),
+        ("10000000000000000", "70710678118654754511152248075961"),
+        (
+            "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "7071067811865475244008443621048490392848359376884740365883398689953662392310535194251937671638207863"
+            "8821760123411090095254685423841027253480565451739737157454059823250037671948325191776995310741236436",
+        ),
+    )
     passed = 0
     for string, expected in test_cases:
         actual = solution(string)
         if actual == expected:
             passed += 1
         else:
-            print "expected", expected, "actual", actual, "input", string
-    print passed, "passed"
+            print("expected", expected, "actual", actual, "input", string)
+    print(passed, "passed")
 
 
-def investigate():
-    for i in chain(range(1, 501), [10000000000]):
-        info = i, dumb_solution(i)
-        print '\t'.join(map(str, info))
-
-
-if __name__ == '__main__':
-    investigate()
+if __name__ == "__main__":
+    main()
