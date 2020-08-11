@@ -41,10 +41,13 @@ Solution.solution('77') 4208
 Solution.solution('5') 19
 
 """
-import itertools
-from math import sqrt
+from itertools import chain
+from decimal import getcontext, Decimal, ROUND_FLOOR, ROUND_HALF_EVEN
 
-s2 = sqrt(2)
+getcontext().prec = 110
+getcontext().rounding = ROUND_FLOOR
+
+s2 = Decimal(2).sqrt()
 
 
 def solution(s):
@@ -54,9 +57,11 @@ def solution(s):
 
     I feel that I still need to loop somewhere and truncate strategically in the way, but no idea other than that!
     However this might be promising https://en.wikipedia.org/wiki/Beatty_sequence
+    oh my god this is it https://math.stackexchange.com/a/2053713/815431
     """
-    n = float(s)
-    return round((s2 * (n + 1.0) - 1.0) * n / 2.0)
+    n = Decimal(s)
+    result = (s2 * (n + 1) - 1) * n / 2
+    return str(result.to_integral(rounding=ROUND_HALF_EVEN))
 
 
 def dumb_solution(s):
@@ -82,7 +87,7 @@ def main():
 
 
 def investigate():
-    for i in itertools.chain(range(1, 501), [10000000000]):
+    for i in chain(range(1, 501), [10000000000]):
         info = i, dumb_solution(i)
         print '\t'.join(map(str, info))
 
