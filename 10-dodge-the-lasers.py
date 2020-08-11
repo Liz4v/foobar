@@ -41,10 +41,32 @@ Solution.solution('77') 4208
 Solution.solution('5') 19
 
 """
+import itertools
+from math import sqrt
+
+s2 = sqrt(2)
 
 
 def solution(s):
-    return int(s)
+    """
+    First pass solution. Handles 443 of the first 500 cases. Sorta-okay, but clearly not the way.
+    Also it probably doesn't handle long numbers well.
+
+    I feel that I still need to loop somewhere and truncate strategically in the way, but no idea other than that!
+    However this might be promising https://en.wikipedia.org/wiki/Beatty_sequence
+    """
+    n = float(s)
+    return round((s2 * (n + 1.0) - 1.0) * n / 2.0)
+
+
+def dumb_solution(s):
+    return sum(long((n + 1L) * s2) for n in iterlong(long(s)))
+
+
+def iterlong(limit):
+    n = 1
+    while n <= limit:
+        yield n
 
 
 def main():
@@ -59,5 +81,11 @@ def main():
     print passed, "passed"
 
 
+def investigate():
+    for i in itertools.chain(range(1, 501), [10000000000]):
+        info = i, dumb_solution(i)
+        print '\t'.join(map(str, info))
+
+
 if __name__ == '__main__':
-    main()
+    investigate()
