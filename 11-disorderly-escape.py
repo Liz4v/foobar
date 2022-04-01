@@ -82,7 +82,32 @@ from __future__ import print_function
 
 
 def solution(w, h, s):
-    return " ".join(map(str, (w, h, s)))
+    """
+    The way, I think, to solve this, is to normalize the grid into a canonical form that is equivalent to all
+    transpositions. Let's say that the first example in each grouping in the example given is it. This means a number of
+    things:
+    1. If we see each row as a base-s number, the rows will be ordered.
+    2. The top row will always be a number with growing digits. As in 0000111122223333.
+    3. Every row will have growing digits within a subsection of all rows above it. E.g.:
+        000011112222
+        aaaabbbbcccc
+        001200120012
+        aabcddefgghi
+        010001000100
+        abcdefghijkl
+
+    Not sure what I'm going to do about the multiple rows, but for the one-row scenario, there's a Pascal's Triangle
+    thing going on.
+    """
+    return str(w * h * s)
+
+
+def n_choose_k(n, k):
+    """ A good way to get an item from Pacal's triangle. N is row, K is cell. """
+    k = min(k, n - k)
+    numer = reduce(long.__mul__, range(n, n - k, -1), long(1))
+    denom = reduce(long.__mul__, range(1, k + 1), long(1))
+    return numer / denom
 
 
 def main():
